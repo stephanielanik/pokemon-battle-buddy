@@ -218,3 +218,108 @@ html[data-game="battle-assistant"] nav .tab {
   width: auto;
   margin: 0;
 }
+
+#universalLookup [hidden] {
+  display: none;
+}
+
+.universal-lookup-controls {
+  margin-bottom: 14px;
+  padding: 12px;
+}
+
+.universal-modes, .universal-context-fields, .universal-encounter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.universal-modes button, .universal-encounter-tools button, .universal-catch-details summary {
+  min-height: 44px;
+}
+
+.universal-modes button[aria-pressed="true"] {
+  color: white;
+  background: var(--game-accent2);
+  border-color: var(--game-focus);
+}
+
+.universal-context-fields {
+  margin-top: 8px;
+}
+
+.universal-context-fields label, .universal-encounter-fields label {
+  min-width: 0;
+  margin: 0;
+  font-size: .85rem;
+}
+
+.universal-context-fields select, .universal-encounter-fields select,
+.universal-encounter-fields input, .universal-encounter-fields textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+
+.universal-encounter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.universal-catch-details {
+  margin-top: 12px;
+  padding: 4px 12px 8px;
+}
+
+.universal-catch-details summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.universal-catch-details summary .hint {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+.universal-known-moves {
+  grid-column: 1 / -1;
+}
+
+.universal-keep-details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: .85rem;
+}
+
+.universal-keep-details input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--game-focus);
+}
+
+@media (max-width: 520px) {
+  .universal-context-fields {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .universal-encounter-fields input, .universal-encounter-fields textarea {
+    font-size: 16px;
+  }
+}

@@ -134,6 +134,7 @@
       closeEditors();
       render(data);
       status.textContent = message;
+      panel.dispatchEvent(new Event('battlebuddy:teamschanged', { bubbles: true }));
       return data;
     } catch (error) {
       status.textContent = 'Could not save: ' + error.message;

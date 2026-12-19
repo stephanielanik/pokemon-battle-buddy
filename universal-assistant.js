@@ -13,6 +13,21 @@
   const artworkToggle = $('universalArtworkToggle');
   const pokedexLink = $('universalPokedexLink');
   const officialPokedex = 'https://sg.portal-pokemon.com/pokedex/';
+  const encounter = assistantEncounterState.create(window);
+  const battleMode = $('universalBattleMode');
+  const catchMode = $('universalCatchMode');
+  const catchDetails = $('universalCatchDetails');
+  const activeTeam = $('universalActiveTeam');
+  const gameContext = $('universalRuleset');
+  const teamMessage = $('universalTeamMessage');
+  const encounterStatus = $('universalEncounterStatus');
+  const keepDetails = $('universalKeepDetails');
+  const levelInput = $('universalEncounterLevel');
+  const hpKind = $('universalEncounterHpKind');
+  const hpInput = $('universalEncounterHp');
+  const abilityInput = $('universalEncounterAbility');
+  const movesInput = $('universalEncounterMoves');
+  const statusInput = $('universalEncounterStatusInput');
   const assistantTabs = new Set(['lookup', 'raid', 'team']);
   const status = $('universalStatus');
   const retry = $('universalRetry');
@@ -32,6 +47,7 @@
   let regionIndex = 0;
   let formIndex = 0;
   let selectedResult = null;
+  let chooseFirstResult = null;
   let swipe = null;
   const normalized = value => value.toLowerCase().replace(/♀/g, ' female').replace(/♂/g, ' male')
     .normalize('NFKD').replace(/[^a-z0-9]/g, '');
@@ -159,21 +175,27 @@
     return hits.sort((a, b) => a.score - b.score);
   }
 
-  function updateSearch() {
+  function updateSearch(force = false) {
     if (!catalog) return;
     const query = input.value.trim();
     const results = query ? findSpecies(query) : [];
-    selectedResult = null;
+    // Typing is not a committed target change once the user has entered facts.
+    const keepSelection = !force && species && encounter.hasFacts();
+    selectedResult = chooseFirstResult = null;
     resultList.replaceChildren();
     resultList.scrollTop = 0;
     resultList.hidden = !results.length;
     status.textContent = query
       ? (results.length ? results.length + ' species found.' : 'No Pokémon found.')
       : 'Enter a name, Pokédex number, or form.';
-    selection.hidden = !results.length;
+    if (keepSelection && results.length) status.textContent += ' Choose a result to change the opponent.';
+    selection.hidden = !results.length && !keepSelection;
     if (!results.length) {
-      species = null;
-      cancelArtwork();
+      if (!keepSelection) {
+        species = null;
+        updateOpponent(null, null);
+        cancelArtwork();
+      }
       return;
     }
 
@@ -186,15 +208,22 @@
       const formLabel = entry.regions[region].forms[form].label;
       button.textContent = region || form ? entry.name + ' · ' + formLabel : entry.name;
       button.addEventListener('click', () => selectSpecies(hit, button));
+      if (keepSelection && entry === species && region === regionIndex && form === formIndex) {
+        selectedResult = button;
+        button.setAttribute('aria-current', 'true');
+      }
       item.append(button);
       items.append(item);
       return button;
     });
     resultList.append(items);
-    selectSpecies(results[0], resultButtons[0]);
+    if (keepSelection) chooseFirstResult = () => selectSpecies(results[0], resultButtons[0]);
+    else selectSpecies(results[0], resultButtons[0]);
   }
 
   function selectSpecies(hit, button) {
+    chooseFirstResult = null;
+    status.textContent = resultList.children.length + ' species found.';
     species = hit.entry;
     regionIndex = hit.region;
     formIndex = hit.form;
@@ -222,6 +251,7 @@
   function renderSelection() {
     const region = species.regions[regionIndex];
     const form = region.forms[formIndex];
+    updateOpponent(species.id, form.key);
 
     $('universalDex').textContent = species.number === null
       ? 'Announced · Pokédex number pending'
@@ -289,7 +319,10 @@
     }
     artworkStatus('loading', 'Loading exact-form artwork…');
     const alt = form.label === entry.name ? entry.name : entry.name + ' · ' + form.label;
+    const ticket = encounter.snapshot();
     stopArtwork = assistantArtwork.load(catalogVersion, entry.id, form.key, alt, {
+      // Images are context-bound, but independent of edits to encounter facts.
+      current: () => !root.hidden && encounter.isCurrent(ticket, false),
       loaded(image, source) {
         artworkFrame.replaceChildren(image);
         artworkFrame.dataset.state = 'loaded';
@@ -300,19 +333,157 @@
     });
   }
 
+  function refreshPendingArtwork() {
+    if (root.hidden || !species || artworkFrame.dataset.state !== 'loading') return;
+    cancelArtwork();
+    updateArtwork(species, species.regions[regionIndex].forms[formIndex]);
+  }
+
+  function renderMode() {
+    const catching = encounter.snapshot().mode === 'catch';
+    battleMode.setAttribute('aria-pressed', String(!catching));
+    catchMode.setAttribute('aria-pressed', String(catching));
+    catchDetails.hidden = !catching;
+  }
+
+  function renderHpField() {
+    const estimated = hpKind.value === 'percent';
+    $('universalHpValueField').hidden = !hpKind.value;
+    $('universalHpValueLabel').textContent = estimated ? 'Estimated HP (%)' : 'Exact current HP';
+    hpInput.inputMode = estimated ? 'decimal' : 'numeric';
+    hpInput.step = estimated ? 'any' : '1';
+    if (estimated) hpInput.max = '100';
+    else hpInput.removeAttribute('max');
+  }
+
+  function showFacts() {
+    const { facts } = encounter.snapshot();
+    levelInput.value = facts.level ?? '';
+    hpKind.value = facts.hp?.kind || '';
+    hpInput.value = facts.hp?.value ?? '';
+    abilityInput.value = facts.ability;
+    movesInput.value = facts.moves.join('\n');
+    statusInput.value = facts.status;
+    renderHpField();
+    showKeepDetails();
+  }
+
+  function showKeepDetails() {
+    const hasFacts = encounter.hasFacts();
+    $('universalKeepDetailsOption').hidden = !hasFacts;
+    if (!hasFacts) keepDetails.checked = false;
+  }
+
+  function updateOpponent(id, form) {
+    const hadFacts = encounter.hasFacts();
+    const keep = Boolean(id && hadFacts && keepDetails.checked);
+    if (!encounter.selectOpponent(id, form, keep)) return;
+    keepDetails.checked = false;
+    showFacts();
+    encounterStatus.textContent = hadFacts
+      ? (keep ? 'Encounter details kept for this selection.' : 'Encounter details cleared.')
+      : '';
+  }
+
+  function readFacts() {
+    if (!species) return;
+    const number = input => input.value && input.validity.valid ? input.valueAsNumber : null;
+    const hp = number(hpInput);
+    encounter.setFacts({
+      level: number(levelInput),
+      hp: hpKind.value && hp !== null ? { kind: hpKind.value, value: hp } : null,
+      ability: abilityInput.value,
+      moves: movesInput.value.split(/[\n,]+/),
+      status: statusInput.value
+    });
+    encounterStatus.textContent = '';
+    showKeepDetails();
+  }
+
+  function setMode(mode) {
+    if (!encounter.setMode(mode)) return;
+    renderMode();
+    refreshPendingArtwork();
+  }
+
+  function refreshTeams() {
+    const noTeam = document.createElement('option');
+    noTeam.value = '';
+    noTeam.textContent = 'No Team';
+    try {
+      const { teams, selectedTeamId } = assistantTeamStore.read(localStorage);
+      const options = teams.map(team => {
+        const option = document.createElement('option');
+        option.value = team.teamId;
+        option.textContent = team.name;
+        return option;
+      });
+      activeTeam.replaceChildren(noTeam, ...options);
+      activeTeam.value = selectedTeamId || '';
+      activeTeam.disabled = false;
+      teamMessage.hidden = true;
+      if (encounter.setTeam(teams.find(team => team.teamId === selectedTeamId))) refreshPendingArtwork();
+    } catch {
+      activeTeam.replaceChildren(noTeam);
+      activeTeam.disabled = true;
+      teamMessage.textContent = 'Saved teams are unavailable.';
+      teamMessage.hidden = false;
+      if (encounter.setTeam(null)) refreshPendingArtwork();
+    }
+  }
+
+  battleMode.addEventListener('click', () => setMode('battle'));
+  catchMode.addEventListener('click', () => setMode('catch'));
+  activeTeam.addEventListener('change', () => {
+    try {
+      assistantTeamStore.update(localStorage, data => { data.selectedTeamId = activeTeam.value || null; });
+    } catch {
+      refreshTeams();
+      teamMessage.textContent = 'Could not save the team selection.';
+      teamMessage.hidden = false;
+      return;
+    }
+    refreshTeams();
+  });
+  gameContext.addEventListener('change', () => {
+    if (encounter.setRuleset(gameContext.value)) refreshPendingArtwork();
+  });
+  hpKind.addEventListener('change', () => {
+    hpInput.value = '';
+    renderHpField();
+    readFacts();
+  });
+  for (const field of [levelInput, hpInput, abilityInput, movesInput, statusInput]) {
+    field.addEventListener('input', readFacts);
+  }
+  $('universalNewEncounter').addEventListener('click', () => {
+    encounter.newEncounter();
+    keepDetails.checked = false;
+    showFacts();
+    encounterStatus.textContent = 'New encounter started.';
+    refreshPendingArtwork();
+  });
+  document.addEventListener('battlebuddy:teamschanged', refreshTeams);
+  $('backupFile').addEventListener('battlebuddy:backuprestored', refreshTeams);
+  window.addEventListener('storage', event => {
+    if (event.key === assistantTeamStore.key || event.key === null) refreshTeams();
+  });
+  renderMode();
+  showFacts();
   $('universalArtworkOption').hidden = !assistantArtwork.local;
   artworkToggle.addEventListener('change', () => {
     cancelArtwork();
     if (species) updateArtwork(species, species.regions[regionIndex].forms[formIndex]);
   });
-  input.addEventListener('input', updateSearch);
+  input.addEventListener('input', () => updateSearch());
   $('universalSearchForm').addEventListener('submit', event => {
     event.preventDefault();
+    chooseFirstResult?.();
     if (!selection.hidden) navigation.focus();
   });
   browse.addEventListener('click', () => {
     input.value = '';
-    updateSearch();
+    updateSearch(true);
     input.focus();
   });
   retry.addEventListener('click', loadCatalog);
@@ -368,6 +539,8 @@
     if (active && !assistantTabs.has(active.dataset.tab)) {
       document.querySelector('nav .tab[data-tab="lookup"]').click();
     }
+    refreshTeams();
+    refreshPendingArtwork();
     loadCatalog();
   }
   new MutationObserver(updateGame).observe(document.documentElement, {
