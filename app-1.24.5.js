@@ -632,6 +632,7 @@ function renderZABattleAdvice(){
 }
 function updateAdvisorGameMode(){
   const isZA=game==='legends-za';
+  $('raidHeading').textContent=game==='battle-assistant'?'⚔️ Type Matchup':'⚔️ Battle Planner';
   const tab=document.querySelector('.tab[data-tab="raid"]');
   tab.textContent=isZA?'⚔️ Battle Advisor':'⚔️ Type Matchup';
   $('zaAdvisor').hidden=!isZA;document.querySelector('.raid-panel').hidden=isZA;
@@ -672,6 +673,7 @@ async function refreshRaidMatchup(){
     }
     section.append(summary,chips);output.append(section);
   }
+  if(game==='battle-assistant')return;
   const teamHeading=document.createElement('h3');teamHeading.textContent=battleMode==='gym'?'Suggested Gym Team':'Best Pokémon from your party';output.append(teamHeading);
   const status=document.createElement('p');status.className='hint';
   status.textContent='Checking your recorded moves…';output.append(status);

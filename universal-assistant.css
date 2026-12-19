@@ -1,0 +1,220 @@
+html[data-game="battle-assistant"] {
+  --game-accent: #1578ac;
+  --game-accent2: #1e4e9a;
+  --game-focus: #75d7ff;
+  --game-glow: #0d3552;
+  --game-glow-light: #e7f4fd;
+}
+
+#universalLookup[hidden], #legacyLookup[hidden],
+#universalResults[hidden], #universalSelection[hidden], #universalRetry[hidden] {
+  display: none;
+}
+
+#universalLookup .searchrow input {
+  min-width: 0;
+}
+
+#universalResults {
+  max-height: 12rem;
+  overflow: auto;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+#universalResults button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+
+#universalResults button[aria-current="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.universal-navigation {
+  padding: 12px;
+}
+
+.universal-navigation:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.universal-identity {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.universal-identity h2 {
+  margin: 4px 0;
+}
+
+.universal-identity p {
+  margin: 0 0 8px;
+}
+
+.universal-swipe-hint {
+  display: none;
+}
+
+.universal-axes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.universal-axis {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.universal-axis span {
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.universal-axis button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.universal-axis button:disabled {
+  opacity: .5;
+}
+
+@media (any-pointer: coarse) {
+  .universal-identity {
+    touch-action: none;
+    user-select: none;
+  }
+
+  .universal-identity .universal-swipe-hint {
+    display: block;
+    margin: 8px 0 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .universal-axes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html[data-game="battle-assistant"] nav .tab:not([data-tab="lookup"], [data-tab="raid"], [data-tab="team"]),
+html[data-game="battle-assistant"] .raid-panel .battle-mode,
+html[data-game="battle-assistant"] #battleModeHint,
+#universalArtworkCredit[hidden],
+#universalPokedexLink[hidden],
+#universalArtworkOption[hidden] {
+  display: none;
+}
+
+html[data-game="battle-assistant"] nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+html[data-game="battle-assistant"] nav .tab {
+  min-width: 0;
+}
+
+.universal-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.universal-artwork {
+  margin: 0;
+  align-self: center;
+  min-width: 0;
+}
+
+.universal-artwork-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  width: min(100%, 265px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 80%, var(--bg));
+}
+
+.universal-artwork-frame[data-state="missing"] {
+  border-style: dashed;
+}
+
+.universal-artwork-frame span {
+  padding: 14px;
+  text-align: center;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.universal-artwork-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.universal-artwork figcaption {
+  margin-top: 4px;
+  font-size: .75rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.universal-artwork figcaption a {
+  color: inherit;
+}
+
+.universal-form-info {
+  min-width: 0;
+}
+
+.universal-identity .universal-swipe-hint {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 520px) {
+  .universal-identity {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 359px) {
+  .universal-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .universal-artwork-frame {
+    width: min(100%, 205px);
+  }
+}
+
+
+.universal-artwork-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: .85rem;
+}
+
+.universal-artwork-option input {
+  width: auto;
+  margin: 0;
+}
