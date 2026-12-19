@@ -13,13 +13,6 @@
   const artworkToggle = $('universalArtworkToggle');
   const pokedexLink = $('universalPokedexLink');
   const officialPokedex = 'https://sg.portal-pokemon.com/pokedex/';
-  // Local review uses the established PokéAPI host. Public artwork reuse is pending.
-  const localArtwork = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  const artworkSources = [
-    ['other/official-artwork/', 'Official artwork © Pokémon'],
-    ['other/home/', 'Pokémon HOME image © Pokémon'],
-    ['', 'Game sprite © Pokémon']
-  ];
   const assistantTabs = new Set(['lookup', 'raid', 'team']);
   const status = $('universalStatus');
   const retry = $('universalRetry');
@@ -32,11 +25,9 @@
 
   let catalog = null;
   let loading = false;
-  let artworkIndexUrl = null;
-  let artworkIndexPromise = null;
+  let catalogVersion = null;
   let artworkSelection = null;
-  let artworkRun = 0;
-  let pendingArtwork = null;
+  let stopArtwork = null;
   let species = null;
   let regionIndex = 0;
   let formIndex = 0;
@@ -83,7 +74,7 @@
       ]);
       if (regions.catalogVersion !== manifest.catalogVersion) throw new Error('Regional catalog version mismatch.');
       catalog = rows.map(row => buildSpecies(row, manifest.typeIds, regions));
-      artworkIndexUrl = new URL('artwork.' + manifest.catalogVersion + '.json', manifestUrl);
+      catalogVersion = manifest.catalogVersion;
       input.disabled = false;
       browse.disabled = false;
       updateSearch();
@@ -268,12 +259,8 @@
   }
 
   function cancelArtwork() {
-    artworkRun++;
-    artworkSelection = null;
-    if (!pendingArtwork) return;
-    pendingArtwork.onload = pendingArtwork.onerror = null;
-    pendingArtwork.removeAttribute('src');
-    pendingArtwork = null;
+    stopArtwork?.();
+    stopArtwork = artworkSelection = null;
   }
 
   function artworkStatus(state, message) {
@@ -284,80 +271,36 @@
     pokedexLink.hidden = state === 'loading';
   }
 
-  function readArtworkIndex() {
-    if (!artworkIndexPromise) {
-      artworkIndexPromise = readJson(artworkIndexUrl).catch(error => {
-        artworkIndexPromise = null;
-        throw error;
-      });
-    }
-    return artworkIndexPromise;
-  }
-
-  async function updateArtwork(entry, form) {
+  function updateArtwork(entry, form) {
     const key = entry.id + '/' + form.key;
     if (key === artworkSelection) return;
     cancelArtwork();
     artworkSelection = key;
-    const run = artworkRun;
     pokedexLink.href = entry.number === null ? officialPokedex
       : officialPokedex + String(entry.number).padStart(4, '0') + '/';
 
-    if (localArtwork && !artworkToggle.checked) {
+    if (assistantArtwork.local && !assistantArtwork.enabled()) {
       artworkStatus('missing', 'Artwork turned off');
       return;
     }
-    if (!localArtwork || entry.number === null) {
+    if (!assistantArtwork.enabled() || entry.number === null) {
       artworkStatus('missing', 'Exact-form artwork unavailable');
       return;
     }
     artworkStatus('loading', 'Loading exact-form artwork…');
-
-    try {
-      const artworkIndex = await readArtworkIndex();
-      if (run !== artworkRun) return;
-      const id = artworkIndex.pokemonIds[entry.id]?.[form.key];
-      if (!Number.isInteger(id) || !/^[a-f0-9]{40}$/.test(artworkIndex.spriteRevision)) {
-        artworkStatus('missing', 'Exact-form artwork unavailable');
-        return;
-      }
-      const base = 'https://raw.githubusercontent.com/PokeAPI/sprites/' + artworkIndex.spriteRevision + '/sprites/pokemon/';
-      const alt = [entry.name, form.label === entry.name ? null : form.label].filter(Boolean).join(' · ');
-      tryArtwork(0);
-
-      function tryArtwork(index) {
-        if (run !== artworkRun) return;
-        if (index >= artworkSources.length) {
-          artworkStatus('missing', 'Exact-form artwork unavailable');
-          return;
-        }
-        const [directory, source] = artworkSources[index];
-        const image = new Image();
-        image.alt = alt;
-        image.decoding = 'async';
-        image.draggable = false;
-        pendingArtwork = image;
-        image.onload = () => {
-          if (run !== artworkRun) return;
-          pendingArtwork = null;
-          artworkFrame.replaceChildren(image);
-          artworkFrame.dataset.state = 'loaded';
-          artworkSource.textContent = source;
-          artworkCredit.hidden = false;
-        };
-        image.onerror = () => {
-          if (run !== artworkRun) return;
-          pendingArtwork = null;
-          tryArtwork(index + 1);
-        };
-        image.src = base + directory + id + '.png';
-      }
-    } catch {
-      if (run === artworkRun) artworkStatus('missing', 'Exact-form artwork unavailable');
-    }
+    const alt = form.label === entry.name ? entry.name : entry.name + ' · ' + form.label;
+    stopArtwork = assistantArtwork.load(catalogVersion, entry.id, form.key, alt, {
+      loaded(image, source) {
+        artworkFrame.replaceChildren(image);
+        artworkFrame.dataset.state = 'loaded';
+        artworkSource.textContent = source;
+        artworkCredit.hidden = false;
+      },
+      missing() { artworkStatus('missing', 'Exact-form artwork unavailable'); }
+    });
   }
 
-  $('universalArtworkOption').hidden = !localArtwork;
+  $('universalArtworkOption').hidden = !assistantArtwork.local;
   artworkToggle.addEventListener('change', () => {
     cancelArtwork();
     if (species) updateArtwork(species, species.regions[regionIndex].forms[formIndex]);

@@ -2,6 +2,16 @@ const colors={normal:'#a8a29e',fire:'#f58a52',water:'#5aa7e8',electric:'#e6b83f'
 // Each row is the attacking type; entries are defending types and their multipliers.
 const rules={normal:{rock:.5,ghost:0,steel:.5},fire:{fire:.5,water:.5,grass:2,ice:2,bug:2,rock:.5,dragon:.5,steel:2},water:{fire:2,water:.5,grass:.5,ground:2,rock:2,dragon:.5},electric:{water:2,electric:.5,grass:.5,ground:0,flying:2,dragon:.5},grass:{fire:.5,water:2,grass:.5,poison:.5,ground:2,flying:.5,bug:.5,rock:2,dragon:.5,steel:.5},ice:{fire:.5,water:.5,grass:2,ice:.5,ground:2,flying:2,dragon:2,steel:.5},fighting:{normal:2,ice:2,poison:.5,flying:.5,psychic:.5,bug:.5,rock:2,ghost:0,dark:2,steel:2,fairy:.5},poison:{grass:2,poison:.5,ground:.5,rock:.5,ghost:.5,steel:0,fairy:2},ground:{fire:2,electric:2,grass:.5,poison:2,flying:0,bug:.5,rock:2,steel:2},flying:{electric:.5,grass:2,fighting:2,bug:2,rock:.5,steel:.5},psychic:{fighting:2,poison:2,psychic:.5,dark:0,steel:.5},bug:{fire:.5,grass:2,fighting:.5,poison:.5,flying:.5,psychic:2,ghost:.5,dark:2,steel:.5,fairy:.5},rock:{fire:2,ice:2,fighting:.5,ground:.5,flying:2,bug:2,steel:.5},ghost:{normal:0,psychic:2,ghost:2,dark:.5},dragon:{dragon:2,steel:.5,fairy:0},dark:{fighting:.5,psychic:2,ghost:2,dark:.5,fairy:.5},steel:{fire:.5,water:.5,electric:.5,ice:2,rock:2,steel:.5,fairy:2},fairy:{fire:.5,fighting:2,poison:.5,dragon:2,dark:2,steel:.5}};
 const $=id=>document.getElementById(id), title=s=>s.replace(/-/g,' ').replace(/\b\w/g,x=>x.toUpperCase());
+function showBackupRecovery(error){
+  const alert=$('backupRecovery');
+  alert.textContent='Backup recovery needs attention. '+error.message;
+  alert.hidden=false;
+  document.querySelector('main').inert=true;
+  $('settingsDialog').inert=true;
+}
+try{battleBuddyBackupTransaction.recover(localStorage)}
+catch(error){showBackupRecovery(error);throw error}
+
 const PICKER_GAME_KEYS=['shield','legends-za','battle-assistant'];
 const GAME_KEYS=[...PICKER_GAME_KEYS,'sword','lets-go-pikachu','lets-go-eevee'];
 function pickerGame(key){return PICKER_GAME_KEYS.includes(key)?key:'battle-assistant'}
@@ -900,7 +910,7 @@ renderTeam();fetch('https://pokeapi.co/api/v2/pokemon?limit=1025').then(r=>r.jso
 
 // Theme is device-local, just like the team and game selector.
 const themeSelect=$('theme');
-function setTheme(mode){const chosen=mode==='cozy'?'cozy':'battle';document.documentElement.dataset.theme=chosen;themeSelect.value=chosen;localStorage.setItem('battleBuddyTheme',chosen)}
+function setTheme(mode,persist=true){const chosen=mode==='cozy'?'cozy':'battle';document.documentElement.dataset.theme=chosen;themeSelect.value=chosen;if(persist)localStorage.setItem('battleBuddyTheme',chosen)}
 setTheme(localStorage.getItem('battleBuddyTheme')||'battle');
 themeSelect.addEventListener('change',()=>setTheme(themeSelect.value));
 
@@ -1216,36 +1226,59 @@ document.querySelectorAll('[data-item-category]').forEach(button=>button.addEven
  renderItemBank();
 }));
 
-function backupPayload(){
-  saveGameCollections();saveItemBank();
-  // v1.24.5 uses game and the top-level records together. Give it a
-  // consistent Shield view while retaining the Assistant selection and profile.
+const LEGACY_BACKUP_LIMIT=1024*1024, COMPLETE_BACKUP_LIMIT=8*LEGACY_BACKUP_LIMIT;
+function backupPayload(schemaVersion=6){
+  const common={format:'pokemon-battle-buddy-backup',schemaVersion,exportedAt:new Date().toISOString(),
+    gameCollections,gameItemBanks,machineBanks,theme:localStorage.getItem('battleBuddyTheme')||'battle'};
+  if(schemaVersion===6)return {...common,game,universalTeams:assistantTeamStore.read(localStorage)};
+
+  // A legacy export keeps the Shield fallback and omits named universal teams.
   const legacyGame=game==='battle-assistant'?'shield':game;
   const legacyCollection=gameCollections[legacyGame];
-  return {format:'pokemon-battle-buddy-backup',schemaVersion:5,exportedAt:new Date().toISOString(),
-    team:legacyCollection.team,box:legacyCollection.box,machineBanks,itemBank:gameItemBanks[legacyGame],
-    gameCollections,gameItemBanks,game:legacyGame,
-    ...(legacyGame!==game?{activeGame:game}:{}),
-    theme:localStorage.getItem('battleBuddyTheme')||'battle'};
+  return {...common,team:legacyCollection.team,box:legacyCollection.box,itemBank:gameItemBanks[legacyGame],
+    game:legacyGame,...(legacyGame!==game?{activeGame:game}:{})};
 }
-$('exportTeam').addEventListener('click',()=>{
-  const blob=new Blob([JSON.stringify(backupPayload(),null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');
-  link.href=url;link.download='battle-buddy-backup-'+new Date().toISOString().slice(0,10)+'.json';
-  document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-  $('backupStatus').textContent='Backup prepared. Save the JSON file somewhere safe, such as iCloud Drive.';
-});
-$('importTeam').addEventListener('click',()=>$('backupFile').click());
-$('backupFile').addEventListener('change',async event=>{
-  const file=event.target.files?.[0];if(!file)return;
+function downloadBackup(version){
   const status=$('backupStatus');
   try{
-    if(file.size>1024*1024)throw Error('Backup is too large.');
-    const data=JSON.parse(await file.text());
-    if(data.format!=='pokemon-battle-buddy-backup'||![1,2,3,4,5].includes(data.schemaVersion))throw Error('This is not a supported Battle Buddy backup.');
-    if(!Array.isArray(data.team)||data.team.length>6|| (data.schemaVersion===2&&(!Array.isArray(data.box)||data.box.length>500)))throw Error('Backup contains an invalid party or Box.');
+    const blob=new Blob([JSON.stringify(backupPayload(version),null,2)],{type:'application/json'});
+    if(blob.size>(version===6?COMPLETE_BACKUP_LIMIT:LEGACY_BACKUP_LIMIT))throw Error('Backup exceeds the size supported for restore.');
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;link.download='battle-buddy-backup-v'+version+'-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent=version===6?'Complete v6 backup prepared.':'Legacy v5 backup prepared. Named universal teams are excluded.';
+  }catch(error){status.textContent='Export failed: '+error.message}
+}
+$('exportTeam').addEventListener('click',()=>downloadBackup(6));
+$('exportLegacyTeam').addEventListener('click',()=>{
+  if(confirm('Export a legacy v5 backup? It excludes all named universal teams. Keep a complete v6 backup of those teams.'))downloadBackup(5);
+});
+$('importTeam').addEventListener('click',()=>$('backupFile').click());
+let backupImportRun=0;
+$('backupFile').addEventListener('change',async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const run=++backupImportRun;
+  const status=$('backupStatus');
+  let committed=false;
+  try{
+    if(file.size>COMPLETE_BACKUP_LIMIT)throw Error('Backup is too large.');
+    const raw=await file.text();
+    if(run!==backupImportRun)return;
+    const data=JSON.parse(raw);
+    if(data?.format!=='pokemon-battle-buddy-backup'||![1,2,3,4,5,6].includes(data.schemaVersion))throw Error('This is not a supported Battle Buddy backup.');
+    const complete=data.schemaVersion===6;
+    if(!complete&&file.size>LEGACY_BACKUP_LIMIT)throw Error('Legacy backup is too large.');
+    const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+    if(complete&&(typeof data.exportedAt!=='string'||!Number.isFinite(Date.parse(data.exportedAt))||!object(data.gameCollections)||
+      !object(data.gameItemBanks)||!object(data.machineBanks)||
+      GAME_KEYS.some(key=>!Object.hasOwn(data.gameCollections,key)||!Array.isArray(data.gameItemBanks[key])))){
+      throw Error('Complete backup is missing game data.');
+    }
+    const restoredTeams=complete?assistantTeamStore.validate(data.universalTeams):null;
+    if(!complete&&(!Array.isArray(data.team)||data.team.length>6||
+      (data.schemaVersion>=2&&(!Array.isArray(data.box)||data.box.length>500))))throw Error('Backup contains an invalid party or Box.');
     const validTypes=Object.keys(colors);
     const restoreRecords=records=>records.map(p=>{
       if(!p||!Number.isInteger(p.id)||p.id<1||p.id>100000||
@@ -1256,6 +1289,13 @@ $('backupFile').addEventListener('change',async event=>{
          (p.moves!=null&&(!Array.isArray(p.moves)||p.moves.length>4||
            !p.moves.every(m=>typeof m==='string'&&m.length<=60))))
         throw Error('Backup contains an invalid Pokémon record.');
+      if(complete){
+        if(typeof p.recordId!=='string'||!p.recordId||p.recordId.length>100||
+          (p.level!=null&&(!Number.isInteger(p.level)||p.level<1||p.level>100))||
+          ['nickname','ability','heldItem','nature','gender','pokerus'].some(key=>p[key]!=null&&typeof p[key]!=='string')||
+          (p.tags!=null&&!Array.isArray(p.tags)))throw Error('Backup contains invalid Pokémon profile fields.');
+        return p;
+      }
       return {recordId:typeof p.recordId==='string'&&p.recordId.length<=100?p.recordId:newPokemonId(),id:p.id,name:p.name,types:p.types,artwork:p.artwork||'',
         nickname:typeof p.nickname==='string'?p.nickname.slice(0,40):'',
         level:Number.isInteger(p.level)&&p.level>=1&&p.level<=100?p.level:null,
@@ -1266,52 +1306,78 @@ $('backupFile').addEventListener('change',async event=>{
         pokerus:['unknown','never','active','cured'].includes(p.pokerus)?p.pokerus:'unknown',
         moves:(p.moves||[]).slice(0,4),tags:Array.isArray(p.tags)?p.tags:[]};
     });
-    const restored=restoreRecords(data.team);
-    const restoredBox=restoreRecords(data.schemaVersion>=2?data.box:[]);
+    const restored=restoreRecords(complete?[]:data.team);
+    const restoredBox=restoreRecords(!complete&&data.schemaVersion>=2?data.box:[]);
     ensureRecordIds([...restored,...restoredBox]);
     const importedBanks=data.schemaVersion>=3?validateMachineBanks(data.machineBanks):{};
-    const existingMachineBanks=data.schemaVersion>=5
+    const existingMachineBanks=complete?{}:data.schemaVersion>=5
       ? Object.fromEntries(Object.entries(machineBanks).filter(([key])=>key!=='shield'&&key!=='sword'))
       : machineBanks;
     const restoredMachineBanks={...existingMachineBanks,...importedBanks};
-    const importedItems=data.schemaVersion>=4?validateItemBank(data.itemBank):null;
+    const importedItems=!complete&&data.schemaVersion>=4?validateItemBank(data.itemBank):null;
     if(!GAME_KEYS.includes(data.game)||!['battle','cozy'].includes(data.theme))throw Error('Backup settings are invalid.');
     let restoredGameCollections,restoredGameItemBanks;
     if(data.schemaVersion>=5&&data.gameCollections){
       if(!data.gameCollections||typeof data.gameCollections!=='object'||Array.isArray(data.gameCollections))throw Error('Backup game collections are invalid.');
-      restoredGameCollections={...gameCollections,...data.gameCollections};
+      restoredGameCollections=complete?{...data.gameCollections}:{...gameCollections,...data.gameCollections};
       for(const key of GAME_KEYS){
         if(!Object.hasOwn(data.gameCollections,key))continue;
         const entry=data.gameCollections[key];
         if(!entry||!Array.isArray(entry.team)||entry.team.length>6||!Array.isArray(entry.box)||entry.box.length>500)throw Error('Backup contains invalid Pokémon collections for '+key+'.');
         restoredGameCollections[key]={...entry,team:restoreRecords(entry.team),box:restoreRecords(entry.box)};
-        ensureRecordIds([...restoredGameCollections[key].team,...restoredGameCollections[key].box]);
+        const records=[...restoredGameCollections[key].team,...restoredGameCollections[key].box];
+        if(complete){
+          if(new Set(records.map(record=>record.recordId)).size!==records.length)throw Error('Duplicate Pokémon record IDs for '+key+'.');
+        }else ensureRecordIds(records);
       }
     }else{
       restoredGameCollections=JSON.parse(JSON.stringify(gameCollections));
       restoredGameCollections[data.game]={team:restored,box:restoredBox};
     }
     if(data.schemaVersion>=5&&data.gameItemBanks){
-      restoredGameItemBanks=validateGameItemBanks(data.gameItemBanks,gameItemBanks);
+      restoredGameItemBanks=validateGameItemBanks(data.gameItemBanks,complete?{}:gameItemBanks);
     }else{
       restoredGameItemBanks={...gameItemBanks};
       if(importedItems!==null)restoredGameItemBanks[data.game]=importedItems;
     }
     const totalParty=GAME_KEYS.reduce((sum,key)=>sum+restoredGameCollections[key].team.length,0);
     const totalBox=GAME_KEYS.reduce((sum,key)=>sum+restoredGameCollections[key].box.length,0);
-    if(!confirm('Import backup? This restores '+totalParty+' party Pokémon and '+totalBox+' boxed Pokémon across all game profiles.')){status.textContent='Import cancelled.';return}
-    gameCollections=restoredGameCollections;gameItemBanks=restoredGameItemBanks;
+    const teamNote=complete?' Your named universal teams will be replaced with '+restoredTeams.teams.length+' from this backup.'
+      :' Your named universal teams will be preserved.';
+    if(!confirm('Import backup? This restores '+totalParty+' party Pokémon and '+totalBox+' boxed Pokémon across all game profiles.'+teamNote)){
+      status.textContent='Import cancelled.';return
+    }
     const assistantSelected=data.schemaVersion===5&&data.activeGame==='battle-assistant'
       &&Object.hasOwn(data.gameCollections||{},'battle-assistant');
-    game=pickerGame(assistantSelected?data.activeGame:data.game);
-    team=gameCollections[game].team;box=gameCollections[game].box;itemBank=gameItemBanks[game]||[];
-    localStorage.setItem('battleBuddyGame',game);saveGameCollections();saveItemBank();
-    machineBanks=restoredMachineBanks;saveMachineBank();
+    const nextGame=pickerGame(assistantSelected?data.activeGame:data.game);
+    const values={
+      battleBuddyGame:nextGame,battleBuddyTheme:data.theme,
+      battleBuddyGameCollections:JSON.stringify(restoredGameCollections),
+      battleBuddyGameItemBanks:JSON.stringify(restoredGameItemBanks),
+      battleBuddyMachineBanks:JSON.stringify(restoredMachineBanks),
+      battleBuddyTeam:JSON.stringify(restoredGameCollections.shield.team),
+      battleBuddyBox:JSON.stringify(restoredGameCollections.shield.box),
+      battleBuddyItemBank:JSON.stringify(restoredGameItemBanks.shield)
+    };
+    if(complete)values[assistantTeamStore.key]=JSON.stringify(restoredTeams);
+    battleBuddyBackupTransaction.write(localStorage,values);
+    committed=true;
+
+    gameCollections=restoredGameCollections;gameItemBanks=restoredGameItemBanks;
+    game=nextGame;team=gameCollections[game].team;box=gameCollections[game].box;itemBank=gameItemBanks[game]||[];
+    machineBanks=restoredMachineBanks;
     $('game').value=game;updateGameLabel();setGameSkin();updateAdvisorGameMode();
-    setTheme(data.theme);renderTeam();renderItemBank();renderMachineBank();editingRecordId=null;
-    status.textContent='Restored all game profiles, TM/TR data, Item Banks, and preferences.';
-  }catch(error){status.textContent='Import failed: '+error.message}
-  finally{event.target.value=''}
+    setTheme(data.theme,false);renderTeam();renderItemBank();renderMachineBank();editingRecordId=null;
+    $('backupFile').dispatchEvent(new Event('battlebuddy:backuprestored'));
+    status.textContent=complete?'Restored all game profiles, named universal teams, and preferences.'
+      :'Restored game profiles and preferences. Named universal teams were preserved.';
+  }catch(error){
+    if(run!==backupImportRun)return;
+    status.textContent=committed?'Backup restored. Reopen Battle Buddy to refresh the display.'
+      :'Import failed: '+error.message;
+    if(error.recoveryPending)showBackupRecovery(error);
+  }
+  finally{if(run===backupImportRun)event.target.value=''}
 });
 
 // v0.7: rank known damaging moves against the currently selected opponent.

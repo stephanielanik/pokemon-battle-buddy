@@ -8,6 +8,7 @@ const { execFileSync } = require('node:child_process');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const html = read('index.html');
 const app = read(html.match(/<script src="(app[^"]+)"/)[1]);
+const teamStorage = read('universal-team-store.js');
 const catalog = JSON.parse(read('za-battle-catalog.json'));
 
 function start(initialStorage = {}, source = app, markup = html) {
@@ -15,10 +16,15 @@ function start(initialStorage = {}, source = app, markup = html) {
     key, typeof value === 'string' ? value : JSON.stringify(value)
   ]));
   const elements = new Map();
+  let failNextWriteTo = null;
+  let writes = 0;
   const makeElement = () => ({
     value: '', textContent: '', hidden: true, dataset: {}, style: {}, options: [],
     classList: { add() {}, remove() {}, toggle() {} },
     handlers: new Map(),
+    dispatchEvent(event) {
+      for (const handler of this.handlers.get(event.type) || []) handler(event);
+    },
     addEventListener(event, handler) {
       if (!this.handlers.has(event)) this.handlers.set(event, []);
       this.handlers.get(event).push(handler);
@@ -50,11 +56,19 @@ function start(initialStorage = {}, source = app, markup = html) {
     addEventListener() {}
   };
   const context = vm.createContext({
-    document, URL, console,
+    document, URL, console, Event,
     window: { location: { href: 'https://battle-buddy.test/' }, addEventListener() {} },
     localStorage: {
       getItem: key => storage.get(key) ?? null,
-      setItem: (key, value) => storage.set(key, value)
+      setItem(key, value) {
+        if (key === failNextWriteTo) {
+          failNextWriteTo = null;
+          throw Error('Simulated storage write failure');
+        }
+        writes++;
+        storage.set(key, value);
+      },
+      removeItem(key) { storage.delete(key); }
     },
     fetch: async url => ({
       ok: true,
@@ -62,24 +76,28 @@ function start(initialStorage = {}, source = app, markup = html) {
     }),
     confirm: () => true
   });
+  vm.runInContext(teamStorage, context);
   vm.runInContext(source, context);
   return {
     element,
-    stored: key => JSON.parse(storage.get(key)),
+    stored: key => storage.has(key) ? JSON.parse(storage.get(key)) : null,
+    storageSnapshot: () => Object.fromEntries(storage),
+    failNextWrite: key => { failNextWriteTo = key; },
+    writes: () => writes,
     activeGame: () => storage.get('battleBuddyGame'),
     run: source => vm.runInContext(source, context),
     choose(value) {
       picker.value = value;
       picker.handlers.get('change').forEach(handler => handler());
     },
-    async importBackup(payload) {
+    async importBackup(payload, expected = /^Restored /) {
       const json = JSON.stringify(payload);
       const file = { size: Buffer.byteLength(json), text: async () => json };
       await element('backupFile').handlers.get('change')[0]({ target: { files: [file] } });
-      assert.match(element('backupStatus').textContent, /^Restored /);
+      assert.match(element('backupStatus').textContent, expected);
     },
-    exportBackup() {
-      return JSON.parse(vm.runInContext('JSON.stringify(backupPayload())', context));
+    exportBackup(version = 5) {
+      return JSON.parse(vm.runInContext('JSON.stringify(backupPayload(' + version + '))', context));
     }
   };
 }
@@ -315,4 +333,177 @@ test('an Assistant backup restores correctly in both original v1.24.5 and the ne
   assert.equal(restored.gameCollections['battle-assistant'].box[0].recordId, 'battle-assistant-box');
   assert.deepEqual(restored.gameItemBanks, banks);
   assert.deepEqual(restored.machineBanks, machines);
+});
+
+const namedTeamKey = 'battleBuddyUniversalTeams';
+const pendingImportKey = 'battleBuddyPendingBackupImport';
+const taurosBuild = {
+  memberId: 'tauros-main', speciesId: 'tauros', formKey: 'paldea-aqua-breed',
+  nickname: 'Riptide', level: 54, ability: 'Intimidate', heldItem: 'Mystic Water',
+  moves: ['Aqua Jet', '', 'Raging Bull', 'Protect']
+};
+const violetTeams = {
+  schemaVersion: 1,
+  selectedTeamId: 'violet-catching',
+  teams: [
+    { teamId: 'violet-main', name: 'Violet Main Team', members: [
+      taurosBuild,
+      { ...taurosBuild, memberId: 'tauros-blaze', formKey: 'paldea-blaze-breed', level: 58, moves: ['Flame Charge'] }
+    ] },
+    { teamId: 'violet-catching', name: 'Violet Catching Team', members: [
+      { ...taurosBuild, memberId: 'tauros-catching', nickname: '', ability: 'Anger Point', moves: ['Double Kick'] }
+    ] }
+  ]
+};
+
+test('complete v6 round-trips named teams, selected team, exact forms, roster order and builds', async () => {
+  const source = start({
+    [namedTeamKey]: violetTeams,
+    battleBuddyGame: 'battle-assistant',
+    battleBuddyGameCollections: { shield: { team: [pikachu], box: [] }, 'legends-za': { team: [], box: [eevee] } }
+  });
+  const backup = JSON.parse(source.run('JSON.stringify(backupPayload())'));
+  assert.equal(backup.schemaVersion, 6);
+  const target = start();
+  await target.importBackup(backup);
+  assert.deepEqual(target.stored(namedTeamKey), violetTeams);
+  assert.equal(target.activeGame(), 'battle-assistant');
+  assert.equal(target.stored('battleBuddyGameCollections').shield.team[0].recordId, pikachu.recordId);
+  assert.equal(target.stored('battleBuddyGameCollections')['legends-za'].box[0].recordId, eevee.recordId);
+  const reloaded = start(target.storageSnapshot());
+  assert.deepEqual(reloaded.exportBackup(6).universalTeams, violetTeams);
+});
+
+test('copying and duplicating builds preserves originals and creates independent moves', () => {
+  const app = start({ [namedTeamKey]: violetTeams,
+    battleBuddyGameCollections: { shield: { team: [{ ...pikachu, level: 42, moves: ['Thunderbolt'] }], box: [] },
+      'legends-za': { team: [], box: [{ ...eevee, moves: ['Quick Attack'] }] } }
+  });
+  app.run(`(() => {
+    const data = assistantTeamStore.read(localStorage);
+    const duplicate = assistantTeamStore.duplicate(data.teams[0], 'Duplicate', newPokemonId);
+    duplicate.members[0].moves[0] = 'Rest';
+    const shieldCopy = assistantTeamStore.copyMember(gameCollections.shield.team[0], 'shield', 'team',
+      {speciesId:'pikachu',formKey:'base'}, newPokemonId);
+    const zaCopy = assistantTeamStore.copyMember(gameCollections['legends-za'].box[0], 'legends-za', 'box',
+      {speciesId:'eevee',formKey:'base'}, newPokemonId);
+    shieldCopy.moves[0] = 'Swift';
+    zaCopy.level = 50;
+    assistantTeamStore.update(localStorage, state => {
+      state.teams[1].members[0].moves[0] = 'Take Down';
+      state.teams[1].members.push(shieldCopy,zaCopy);
+      state.teams.push(duplicate);
+    });
+  })()`);
+  const data = app.stored(namedTeamKey);
+  assert.notEqual(data.teams[0].teamId, data.teams[2].teamId);
+  assert.notEqual(data.teams[0].members[0].memberId, data.teams[2].members[0].memberId);
+  assert.equal(data.teams[0].members[0].moves[0], 'Aqua Jet');
+  assert.equal(data.teams[1].members[0].moves[0], 'Take Down');
+  assert.equal(data.teams[2].members[0].moves[0], 'Rest');
+  assert.equal(app.run("gameCollections.shield.team[0].moves[0]"), 'Thunderbolt');
+  assert.equal(app.run("gameCollections.shield.team[0].level"), 42);
+  assert.equal(app.run("gameCollections['legends-za'].box[0].moves[0]"), 'Quick Attack');
+  assert.equal(app.run("gameCollections['legends-za'].box[0].level"), undefined);
+});
+
+test('legacy backups preserve named teams and legacy v5 exports omit them', async () => {
+  const target = start({ [namedTeamKey]: violetTeams });
+  const legacy = start().exportBackup(5);
+  assert.equal(legacy.schemaVersion, 5);
+  assert.equal(Object.hasOwn(legacy, 'universalTeams'), false);
+  for (const schemaVersion of [1,2,3,4,5]) {
+    await target.importBackup({ ...legacy, schemaVersion });
+    assert.deepEqual(target.stored(namedTeamKey), violetTeams);
+  }
+});
+
+test('previous Stage 2 build rejects complete v6 rather than importing a partial backup', async () => {
+  const original = file => execFileSync('git', ['show', 'b6a9980f0c59251ac4a0de1372e224a8d5d700f3:' + file], {
+    cwd: path.join(__dirname, '..'), encoding: 'utf8'
+  });
+  const target = start({}, original('app-1.24.5.js'), original('index.html'));
+  const before = target.storageSnapshot();
+  await target.importBackup(start({ [namedTeamKey]: violetTeams }).exportBackup(6), /not a supported/);
+  assert.deepEqual(target.storageSnapshot(), before);
+});
+
+test('invalid complete backups are rejected before any writes', async () => {
+  const target = start({ [namedTeamKey]: violetTeams });
+  const backup = start({ [namedTeamKey]: violetTeams }).exportBackup(6);
+  const before = target.storageSnapshot();
+  const mutations = [
+    data => { delete data.gameCollections.shield; },
+    data => { delete data.gameItemBanks['legends-za']; },
+    data => { data.universalTeams.teams[0].members[0].moves.push('Fifth Move'); },
+    data => { data.universalTeams.teams[1].members[0].memberId = 'tauros-main'; },
+    data => { data.universalTeams.teams[0].members = Array(7).fill(taurosBuild); },
+    data => { data.universalTeams.teams[1].members[0].formKey = ''; },
+    data => { data.universalTeams.selectedTeamId = 'missing'; },
+    data => { data.machineBanks = null; }
+  ];
+  for (const mutate of mutations) {
+    const invalid = JSON.parse(JSON.stringify(backup));
+    mutate(invalid);
+    const writes = target.writes();
+    await target.importBackup(invalid, /^Import failed:/);
+    assert.equal(target.writes(), writes);
+    assert.deepEqual(target.storageSnapshot(), before);
+  }
+});
+
+test('a write failure rolls a complete backup back without changing memory or retained teams', async () => {
+  const target = start({ [namedTeamKey]: violetTeams, battleBuddyGame: 'shield' });
+  const backup = start({
+    [namedTeamKey]: { schemaVersion: 1, selectedTeamId: null, teams: [] },
+    battleBuddyGame: 'battle-assistant',
+    battleBuddyTheme: 'cozy',
+    battleBuddyGameCollections: { shield: { team: [pikachu], box: [] } }
+  }).exportBackup(6);
+  const before = target.storageSnapshot();
+  target.failNextWrite(namedTeamKey);
+  await target.importBackup(backup, /Simulated storage write failure/);
+  assert.deepEqual(target.storageSnapshot(), before);
+  assert.equal(target.activeGame(), 'shield');
+  assert.equal(target.run('game'), 'shield');
+  assert.equal(target.run('team.length'), 0);
+  assert.equal(target.stored(pendingImportKey), null);
+
+  await target.importBackup(backup);
+  assert.equal(target.activeGame(), 'battle-assistant');
+  assert.equal(target.stored(namedTeamKey).teams.length, 0);
+});
+
+test('startup restores an interrupted import before reading named teams and preferences', () => {
+  const before = start({ [namedTeamKey]: violetTeams }).storageSnapshot();
+  const interrupted = {
+    ...before,
+    battleBuddyGame: 'shield',
+    [namedTeamKey]: JSON.stringify({ schemaVersion: 1, selectedTeamId: null, teams: [] }),
+    [pendingImportKey]: JSON.stringify([
+      ['battleBuddyGame', before.battleBuddyGame || null],
+      [namedTeamKey, before[namedTeamKey]]
+    ])
+  };
+  const recovered = start(interrupted);
+  assert.deepEqual(recovered.stored(namedTeamKey), violetTeams);
+  assert.equal(recovered.run('game'), 'battle-assistant');
+  assert.equal(recovered.stored(pendingImportKey), null);
+});
+
+
+test('fresh team storage initializes exactly one empty My Team and keeps intentional empty storage', () => {
+  const expected = {
+    schemaVersion: 1,
+    selectedTeamId: 'my-team',
+    teams: [{ teamId: 'my-team', name: 'My Team', members: [] }]
+  };
+  const app = start();
+  assert.deepEqual(app.exportBackup(6).universalTeams, expected);
+  app.run('assistantTeamStore.initialize(localStorage); assistantTeamStore.initialize(localStorage)');
+  assert.deepEqual(app.stored(namedTeamKey), expected);
+  app.run('assistantTeamStore.update(localStorage, data => { data.teams = []; data.selectedTeamId = null; })');
+  assert.deepEqual(start(app.storageSnapshot()).exportBackup(6).universalTeams, {
+    schemaVersion: 1, selectedTeamId: null, teams: []
+  });
 });
