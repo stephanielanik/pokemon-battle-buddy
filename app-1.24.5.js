@@ -2,9 +2,10 @@ const colors={normal:'#a8a29e',fire:'#f58a52',water:'#5aa7e8',electric:'#e6b83f'
 // Each row is the attacking type; entries are defending types and their multipliers.
 const rules={normal:{rock:.5,ghost:0,steel:.5},fire:{fire:.5,water:.5,grass:2,ice:2,bug:2,rock:.5,dragon:.5,steel:2},water:{fire:2,water:.5,grass:.5,ground:2,rock:2,dragon:.5},electric:{water:2,electric:.5,grass:.5,ground:0,flying:2,dragon:.5},grass:{fire:.5,water:2,grass:.5,poison:.5,ground:2,flying:.5,bug:.5,rock:2,dragon:.5,steel:.5},ice:{fire:.5,water:.5,grass:2,ice:.5,ground:2,flying:2,dragon:2,steel:.5},fighting:{normal:2,ice:2,poison:.5,flying:.5,psychic:.5,bug:.5,rock:2,ghost:0,dark:2,steel:2,fairy:.5},poison:{grass:2,poison:.5,ground:.5,rock:.5,ghost:.5,steel:0,fairy:2},ground:{fire:2,electric:2,grass:.5,poison:2,flying:0,bug:.5,rock:2,steel:2},flying:{electric:.5,grass:2,fighting:2,bug:2,rock:.5,steel:.5},psychic:{fighting:2,poison:2,psychic:.5,dark:0,steel:.5},bug:{fire:.5,grass:2,fighting:.5,poison:.5,flying:.5,psychic:2,ghost:.5,dark:2,steel:.5,fairy:.5},rock:{fire:2,ice:2,fighting:.5,ground:.5,flying:2,bug:2,steel:.5},ghost:{normal:0,psychic:2,ghost:2,dark:.5},dragon:{dragon:2,steel:.5,fairy:0},dark:{fighting:.5,psychic:2,ghost:2,dark:.5,fairy:.5},steel:{fire:.5,water:.5,electric:.5,ice:2,rock:2,steel:.5,fairy:2},fairy:{fire:.5,fighting:2,poison:.5,dragon:2,dark:2,steel:.5}};
 const $=id=>document.getElementById(id), title=s=>s.replace(/-/g,' ').replace(/\b\w/g,x=>x.toUpperCase());
-const GAME_KEYS=['shield','sword','lets-go-pikachu','lets-go-eevee','legends-za'];
-let game=localStorage.getItem('battleBuddyGame')||'shield';
-if(!GAME_KEYS.includes(game))game='shield';
+const PICKER_GAME_KEYS=['shield','legends-za','battle-assistant'];
+const GAME_KEYS=[...PICKER_GAME_KEYS,'sword','lets-go-pikachu','lets-go-eevee'];
+function pickerGame(key){return PICKER_GAME_KEYS.includes(key)?key:'battle-assistant'}
+let game=pickerGame(localStorage.getItem('battleBuddyGame'));
 $('game').value=game;
 let current=null,allNames=[],collectionView='party';
 let zaCatalog=null,zaCatalogPromise=null,selectedZAOpponent=null,selectedZAFormKey='standard',zaAdvisorRun=0;
@@ -12,7 +13,7 @@ function readStoredArray(key){try{const value=JSON.parse(localStorage.getItem(ke
 function emptyGameCollections(){return Object.fromEntries(GAME_KEYS.map(key=>[key,{team:[],box:[]}]))}
 let gameCollections;
 function saveGameCollections(){
-  gameCollections[game]={team,box};
+  gameCollections[game]={...gameCollections[game],team,box};
   localStorage.setItem('battleBuddyGameCollections',JSON.stringify(gameCollections));
   if(game==='shield'){
     localStorage.setItem('battleBuddyTeam',JSON.stringify(team));
@@ -24,10 +25,11 @@ try{
   if(stored!==null){
     const parsed=JSON.parse(stored);
     if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Invalid game collections');
-    gameCollections=emptyGameCollections();
+    // Keep profiles this version does not recognize available for future backups.
+    gameCollections={...emptyGameCollections(),...parsed};
     for(const key of GAME_KEYS){
       const value=parsed[key];
-      if(value&&Array.isArray(value.team)&&Array.isArray(value.box))gameCollections[key]={team:value.team,box:value.box};
+      if(!value||!Array.isArray(value.team)||!Array.isArray(value.box))gameCollections[key]={team:[],box:[]};
     }
   }
 }catch(e){gameCollections=null}
@@ -42,7 +44,7 @@ function newPokemonId(){return globalThis.crypto?.randomUUID?.()||('pokemon-'+Da
 function ensureRecordIds(records){const seen=new Set();records.forEach(p=>{if(typeof p.recordId!=='string'||!p.recordId||seen.has(p.recordId))p.recordId=newPokemonId();seen.add(p.recordId)})}
 ensureRecordIds([...team,...box]);
 saveGameCollections();
-function updateGameLabel(){$('activeGame').textContent=$('game').selectedOptions[0]?.textContent||'Pokémon Shield'}
+function updateGameLabel(){$('activeGame').textContent=$('game').selectedOptions[0]?.textContent||'Pokémon Battle Assistant'}
 function setGameSkin(){document.documentElement.dataset.game=game}
 updateGameLabel();setGameSkin();
 // All 25 Pokémon natures. Neutral natures do not change stats.
@@ -123,8 +125,7 @@ function preferredName(name){const region=regional[game];return region==='galar'
 $('game').addEventListener('change',()=>{
   saveGameCollections();
   saveItemBank();
-  game=$('game').value;
-  if(!GAME_KEYS.includes(game))game='shield';
+  game=pickerGame($('game').value);
   localStorage.setItem('battleBuddyGame',game);
   $('game').value=game;
   team=gameCollections[game]?.team||[];
@@ -1116,9 +1117,9 @@ function validateItemBank(value){
  return out;
 }
 function emptyGameItemBanks(){return Object.fromEntries(GAME_KEYS.map(key=>[key,[]]))}
-function validateGameItemBanks(value){
+function validateGameItemBanks(value,existing=emptyGameItemBanks()){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid per-game Item Banks.');
-  const result=emptyGameItemBanks();
+  const result={...existing,...value};
   for(const key of GAME_KEYS)if(value[key]!==undefined)result[key]=validateItemBank(value[key]);
   return result;
 }
@@ -1215,8 +1216,14 @@ document.querySelectorAll('[data-item-category]').forEach(button=>button.addEven
 
 function backupPayload(){
   saveGameCollections();saveItemBank();
+  // v1.24.5 uses game and the top-level records together. Give it a
+  // consistent Shield view while retaining the Assistant selection and profile.
+  const legacyGame=game==='battle-assistant'?'shield':game;
+  const legacyCollection=gameCollections[legacyGame];
   return {format:'pokemon-battle-buddy-backup',schemaVersion:5,exportedAt:new Date().toISOString(),
-    team,box,machineBanks,itemBank,gameCollections,gameItemBanks,game:localStorage.getItem('battleBuddyGame')||'shield',
+    team:legacyCollection.team,box:legacyCollection.box,machineBanks,itemBank:gameItemBanks[legacyGame],
+    gameCollections,gameItemBanks,game:legacyGame,
+    ...(legacyGame!==game?{activeGame:game}:{}),
     theme:localStorage.getItem('battleBuddyTheme')||'battle'};
 }
 $('exportTeam').addEventListener('click',()=>{
@@ -1255,39 +1262,51 @@ $('backupFile').addEventListener('change',async event=>{
         gender:['female','male'].includes(p.gender)?p.gender:undefined,
         nature:typeof p.nature==='string'&&NATURES[p.nature.toLowerCase()]?p.nature.toLowerCase():'',
         pokerus:['unknown','never','active','cured'].includes(p.pokerus)?p.pokerus:'unknown',
-        moves:(p.moves||[]).slice(0,4),tags:[]};
+        moves:(p.moves||[]).slice(0,4),tags:Array.isArray(p.tags)?p.tags:[]};
     });
     const restored=restoreRecords(data.team);
     const restoredBox=restoreRecords(data.schemaVersion>=2?data.box:[]);
     ensureRecordIds([...restored,...restoredBox]);
     const importedBanks=data.schemaVersion>=3?validateMachineBanks(data.machineBanks):{};
-    const importedItems=data.schemaVersion>=4?validateItemBank(data.itemBank):itemBank;
+    const existingMachineBanks=data.schemaVersion>=5
+      ? Object.fromEntries(Object.entries(machineBanks).filter(([key])=>key!=='shield'&&key!=='sword'))
+      : machineBanks;
+    const restoredMachineBanks={...existingMachineBanks,...importedBanks};
+    const importedItems=data.schemaVersion>=4?validateItemBank(data.itemBank):null;
     if(!GAME_KEYS.includes(data.game)||!['battle','cozy'].includes(data.theme))throw Error('Backup settings are invalid.');
     let restoredGameCollections,restoredGameItemBanks;
     if(data.schemaVersion>=5&&data.gameCollections){
       if(!data.gameCollections||typeof data.gameCollections!=='object'||Array.isArray(data.gameCollections))throw Error('Backup game collections are invalid.');
-      restoredGameCollections=emptyGameCollections();
+      restoredGameCollections={...gameCollections,...data.gameCollections};
       for(const key of GAME_KEYS){
-        const entry=data.gameCollections[key]||{team:[],box:[]};
+        if(!Object.hasOwn(data.gameCollections,key))continue;
+        const entry=data.gameCollections[key];
         if(!entry||!Array.isArray(entry.team)||entry.team.length>6||!Array.isArray(entry.box)||entry.box.length>500)throw Error('Backup contains invalid Pokémon collections for '+key+'.');
-        restoredGameCollections[key]={team:restoreRecords(entry.team),box:restoreRecords(entry.box)};
+        restoredGameCollections[key]={...entry,team:restoreRecords(entry.team),box:restoreRecords(entry.box)};
         ensureRecordIds([...restoredGameCollections[key].team,...restoredGameCollections[key].box]);
       }
     }else{
       restoredGameCollections=JSON.parse(JSON.stringify(gameCollections));
       restoredGameCollections[data.game]={team:restored,box:restoredBox};
     }
-    if(data.schemaVersion>=5&&data.gameItemBanks)restoredGameItemBanks=validateGameItemBanks(data.gameItemBanks);
-    else{restoredGameItemBanks=JSON.parse(JSON.stringify(gameItemBanks));restoredGameItemBanks[data.game]=importedItems;}
-    const totalParty=Object.values(restoredGameCollections).reduce((sum,entry)=>sum+entry.team.length,0);
-    const totalBox=Object.values(restoredGameCollections).reduce((sum,entry)=>sum+entry.box.length,0);
+    if(data.schemaVersion>=5&&data.gameItemBanks){
+      restoredGameItemBanks=validateGameItemBanks(data.gameItemBanks,gameItemBanks);
+    }else{
+      restoredGameItemBanks={...gameItemBanks};
+      if(importedItems!==null)restoredGameItemBanks[data.game]=importedItems;
+    }
+    const totalParty=GAME_KEYS.reduce((sum,key)=>sum+restoredGameCollections[key].team.length,0);
+    const totalBox=GAME_KEYS.reduce((sum,key)=>sum+restoredGameCollections[key].box.length,0);
     if(!confirm('Import backup? This restores '+totalParty+' party Pokémon and '+totalBox+' boxed Pokémon across all game profiles.')){status.textContent='Import cancelled.';return}
     gameCollections=restoredGameCollections;gameItemBanks=restoredGameItemBanks;
-    game=data.game;team=gameCollections[game].team;box=gameCollections[game].box;itemBank=gameItemBanks[game]||[];
+    const assistantSelected=data.schemaVersion===5&&data.activeGame==='battle-assistant'
+      &&Object.hasOwn(data.gameCollections||{},'battle-assistant');
+    game=pickerGame(assistantSelected?data.activeGame:data.game);
+    team=gameCollections[game].team;box=gameCollections[game].box;itemBank=gameItemBanks[game]||[];
     localStorage.setItem('battleBuddyGame',game);saveGameCollections();saveItemBank();
-    localStorage.setItem('battleBuddyMachineBanks',JSON.stringify(importedBanks));
-    machineBanks=importedBanks;$('game').value=game;updateGameLabel();setGameSkin();
-    setTheme(data.theme);renderTeam();renderItemBank();editingRecordId=null;
+    machineBanks=restoredMachineBanks;saveMachineBank();
+    $('game').value=game;updateGameLabel();setGameSkin();updateAdvisorGameMode();
+    setTheme(data.theme);renderTeam();renderItemBank();renderMachineBank();editingRecordId=null;
     status.textContent='Restored all game profiles, TM/TR data, Item Banks, and preferences.';
   }catch(error){status.textContent='Import failed: '+error.message}
   finally{event.target.value=''}
@@ -1614,9 +1633,11 @@ const MACHINE_LIST=['TM','TR'].flatMap(kind=>MACHINE_NAMES[kind].map((name,index
 function validateMachineBanks(value){
   if(value==null)return {};
   if(typeof value!=='object'||Array.isArray(value))throw Error('Invalid machine bank.');
-  const result={};
-  for(const [gameKey,entries] of Object.entries(value)){
-    if(!['sword','shield'].includes(gameKey)||!entries||typeof entries!=='object'||Array.isArray(entries))throw Error('Invalid machine bank.');
+  const result={...value};
+  for(const gameKey of ['sword','shield']){
+    if(!Object.hasOwn(value,gameKey))continue;
+    const entries=value[gameKey];
+    if(!entries||typeof entries!=='object'||Array.isArray(entries))throw Error('Invalid machine bank.');
     result[gameKey]={};
     for(const [key,quantity] of Object.entries(entries)){
       if(!/^(TM|TR)\d{2}$/.test(key)||Number(key.slice(2))>99||
@@ -1694,7 +1715,7 @@ $('game').addEventListener('change',()=>{if(!$('bank').hidden)renderMachineBank(
 const teachingPokemonCache=new Map(),teachingMoveCache=new Map();
 let teachingRun=0;
 function teachingSupported(){return game==='sword'||game==='shield'}
-function ownedMachines(){const inventory=machineBanks[game]||{};return MACHINE_LIST.filter(x=>inventory[x.key]>0)}
+function ownedMachines(){if(game!=='shield'&&game!=='sword')return [];const inventory=machineBanks[game]||{};return MACHINE_LIST.filter(x=>inventory[x.key]>0)}
 function getTeachingPokemon(name){
   if(!teachingPokemonCache.has(name))teachingPokemonCache.set(name,api('pokemon/'+name).catch(()=>null));
   return teachingPokemonCache.get(name);
