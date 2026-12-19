@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "1-e02e372c21bd",
+  "locale": "en",
+  "sources": {
+    "pokeapi": {
+      "repository": "PokeAPI/pokeapi",
+      "revision": "b5b860c21d16c158c53cf5a26bc576fac17ea1e9"
+    },
+    "showdown": {
+      "repository": "smogon/pokemon-showdown",
+      "revision": "71f3f3178ae50583272f9686a29c6c3a877f3e6f"
+    },
+    "provisional": {
+      "announcement": "https://windswaves.pokemon.com/en-us/",
+      "snapshot": "manually transcribed in generator"
+    }
+  },
+  "inputSha256": {
+    "abilities.csv": "cdbb24eef35c25b60d0b8d11c444e5463b2265625db7dc4e81095ac12b3fdddc",
+    "move_changelog.csv": "e0cc6a1952c8080bbc3593b23a1e8edfd94aab05508470a3347fa6f5fce02088",
+    "moves.csv": "bda125c910e66d1117e7c9547f981aa137d9fb70fe1cba417d8c85590618d7eb",
+    "pokedex.ts": "ba2ccdbbcf29a8242f4de6f48cb64135b696559ff24fa789c4c83da3bf5a0850",
+    "pokedexes.csv": "aa6570e15092f80750431a59a8712410cc114d74ffffb75b3334df64b33b3d07",
+    "pokemon.csv": "eb8a7f59134bf3763a0f3072a7794cb097413e6f6027c380a92dd8d63082ab80",
+    "pokemon_abilities.csv": "ded19b969cc7ba6d34e391d9465b1071939f78c6d979817910eb0901e088439a",
+    "pokemon_dex_numbers.csv": "a4bf39df460f40a72af05c27c06b475783b21298692efb970ccf60b2eac1bd89",
+    "pokemon_form_names.csv": "611518a329d2eb94f225ca8819aaf43829214d067ada6bf2837641fde0dd3cbe",
+    "pokemon_forms.csv": "99bf8f7ad4dc1f2e291357a090cef6a575623ec3cbf9030d0e33656e6e608ae2",
+    "pokemon_moves.csv": "24e0ace4ae8841e8879864b11247a5ad7058f34898b53f89df541284fc0847df",
+    "pokemon_species.csv": "e66e2eeb25fd3836b0ebab6bf87bbf01960aa3c0555e2bac495fa8393c5e0c45",
+    "pokemon_species_names.csv": "dccdc3dfaae50ab69802b97eeeb7418d5aadf00664366d0c91f73c02345850ce",
+    "pokemon_stats.csv": "fa2c44263a3706468682fefc3e0b3c4f5487fe9febed7d4ebcd6939c34b16aa8",
+    "pokemon_types.csv": "f1fc4bfd657a034ea3bf6972423b10276424aa068577b304a78a08996425ba05",
+    "types.csv": "37f039c8d722f47d51ba1c5c5ecf9b7007235b1a9a1af2827645c777b70307c8",
+    "version_groups.csv": "28da8d89d8eb4966941f81a9e62b3990510ed4d76dd774158246551a8e7707a7"
+  },
+  "index": {
+    "file": "search-index.1-e02e372c21bd.json",
+    "bytes": 89090,
+    "gzipBytes": 22636,
+    "sha256": "0170a2ffc5b1d7269a3b4164f9e7234ad2a02a3361363801b368d008fc5f3c2d"
+  },
+  "coverage": {
+    "file": "coverage.1-e02e372c21bd.json",
+    "bytes": 9711,
+    "sha256": "d109e9c4c4e1ceac167e1a08a84ebbe80c7d154d847ef980811078803fc355e8"
+  },
+  "speciesFields": [
+    "id",
+    "nationalDexNumber",
+    "name",
+    "forms"
+  ],
+  "formFields": [
+    "key",
+    "label",
+    "typeIds",
+    "kind",
+    "aliases (optional)",
+    "typeEvidence (optional)"
+  ],
+  "typeIds": {
+    "1": "normal",
+    "2": "fighting",
+    "3": "flying",
+    "4": "poison",
+    "5": "ground",
+    "6": "rock",
+    "7": "bug",
+    "8": "ghost",
+    "9": "steel",
+    "10": "fire",
+    "11": "water",
+    "12": "grass",
+    "13": "electric",
+    "14": "psychic",
+    "15": "ice",
+    "16": "dragon",
+    "17": "dark",
+    "18": "fairy"
+  },
+  "ordering": "Default form first; numbered species in National Dex order, then provisional species by ID.",
+  "evidence": {
+    "confirmed": "Default type evidence when omitted; identity and baseline types come from the recorded primary source.",
+    "possible": "Explicit type evidence for unresolved source conflicts. Every non-default form is an audited candidate.",
+    "unknown": "Missing values and game-specific coverage remain unknown until explicitly verified."
+  },
+  "artwork": "placeholder"
+}

@@ -1,0 +1,418 @@
+{
+  "numberedSpecies": 1025,
+  "provisionalSpecies": 3,
+  "sourceVarieties": 1351,
+  "candidateAlternates": 281,
+  "candidateCoverage": "audited candidates; exhaustive form coverage is unknown",
+  "candidateAlternatesWithTypes": 281,
+  "candidateAlternatesWithSixStats": 281,
+  "candidateAlternatesWithAbilityRows": 276,
+  "alternateVarietiesOutsideCandidateRule": [
+    "araquanid-totem",
+    "dudunsparce-three-segment",
+    "gumshoos-totem",
+    "keldeo-resolute",
+    "kommo-o-totem",
+    "koraidon-gliding-build",
+    "koraidon-limited-build",
+    "koraidon-sprinting-build",
+    "koraidon-swimming-build",
+    "lurantis-totem",
+    "magearna-original",
+    "maushold-family-of-three",
+    "mimikyu-totem-disguised",
+    "minior-blue-meteor",
+    "minior-green-meteor",
+    "minior-indigo-meteor",
+    "minior-orange-meteor",
+    "minior-violet-meteor",
+    "minior-yellow-meteor",
+    "miraidon-aquatic-mode",
+    "miraidon-drive-mode",
+    "miraidon-glide-mode",
+    "miraidon-low-power-mode",
+    "pikachu-alola-cap",
+    "pikachu-belle",
+    "pikachu-cosplay",
+    "pikachu-hoenn-cap",
+    "pikachu-kalos-cap",
+    "pikachu-libre",
+    "pikachu-original-cap",
+    "pikachu-partner-cap",
+    "pikachu-phd",
+    "pikachu-pop-star",
+    "pikachu-rock-star",
+    "pikachu-sinnoh-cap",
+    "pikachu-unova-cap",
+    "pikachu-world-cap",
+    "ribombee-totem",
+    "salazzle-totem",
+    "squawkabilly-blue-plumage",
+    "tatsugiri-droopy",
+    "tatsugiri-stretchy",
+    "togedemaru-totem",
+    "vikavolt-totem",
+    "zarude-dada"
+  ],
+  "varietiesWithoutAbilityRows": [
+    "darkrai-mega",
+    "magearna-mega",
+    "magearna-original-mega",
+    "zeraora-mega",
+    "zygarde-mega"
+  ],
+  "showdownIdentifierMatches": 1256,
+  "showdownUnmatchedVarieties": [
+    "aegislash-shield",
+    "basculegion-female",
+    "basculegion-male",
+    "basculin-red-striped",
+    "darmanitan-galar-standard",
+    "darmanitan-standard",
+    "deoxys-normal",
+    "dudunsparce-two-segment",
+    "eiscue-ice",
+    "enamorus-incarnate",
+    "frillish-male",
+    "giratina-altered",
+    "gourgeist-average",
+    "greninja-battle-bond",
+    "indeedee-female",
+    "indeedee-male",
+    "jellicent-male",
+    "keldeo-ordinary",
+    "koraidon-gliding-build",
+    "koraidon-limited-build",
+    "koraidon-sprinting-build",
+    "koraidon-swimming-build",
+    "landorus-incarnate",
+    "lycanroc-midday",
+    "marowak-totem",
+    "maushold-family-of-four",
+    "maushold-family-of-three",
+    "meloetta-aria",
+    "meowstic-female",
+    "meowstic-female-mega",
+    "meowstic-male",
+    "meowstic-male-mega",
+    "mimikyu-disguised",
+    "mimikyu-totem-busted",
+    "mimikyu-totem-disguised",
+    "minior-blue",
+    "minior-blue-meteor",
+    "minior-green",
+    "minior-green-meteor",
+    "minior-indigo",
+    "minior-indigo-meteor",
+    "minior-orange",
+    "minior-orange-meteor",
+    "minior-red",
+    "minior-red-meteor",
+    "minior-violet",
+    "minior-violet-meteor",
+    "minior-yellow",
+    "minior-yellow-meteor",
+    "miraidon-aquatic-mode",
+    "miraidon-drive-mode",
+    "miraidon-glide-mode",
+    "miraidon-low-power-mode",
+    "morpeko-full-belly",
+    "necrozma-dawn",
+    "necrozma-dusk",
+    "ogerpon-cornerstone-mask",
+    "ogerpon-hearthflame-mask",
+    "ogerpon-wellspring-mask",
+    "oinkologne-female",
+    "oinkologne-male",
+    "oricorio-baile",
+    "palafin-zero",
+    "pikachu-alola-cap",
+    "pikachu-hoenn-cap",
+    "pikachu-kalos-cap",
+    "pikachu-original-cap",
+    "pikachu-partner-cap",
+    "pikachu-sinnoh-cap",
+    "pikachu-unova-cap",
+    "pikachu-world-cap",
+    "pumpkaboo-average",
+    "pyroar-male",
+    "raticate-totem-alola",
+    "rockruff-own-tempo",
+    "shaymin-land",
+    "squawkabilly-blue-plumage",
+    "squawkabilly-green-plumage",
+    "squawkabilly-white-plumage",
+    "squawkabilly-yellow-plumage",
+    "tatsugiri-curly",
+    "tauros-paldea-aqua-breed",
+    "tauros-paldea-blaze-breed",
+    "tauros-paldea-combat-breed",
+    "thundurus-incarnate",
+    "tornadus-incarnate",
+    "toxtricity-amped",
+    "toxtricity-amped-gmax",
+    "urshifu-single-strike",
+    "urshifu-single-strike-gmax",
+    "wishiwashi-solo",
+    "wormadam-plant",
+    "zygarde-10-power-construct",
+    "zygarde-50",
+    "zygarde-50-power-construct"
+  ],
+  "showdownTypingConflicts": [],
+  "provisionalEvidence": {
+    "browt": {
+      "source": "https://windswaves.pokemon.com/en-us/",
+      "confirmed": {
+        "name": "Browt",
+        "type": "grass",
+        "announcedAbility": "overgrow"
+      },
+      "unknown": [
+        "nationalDexNumber",
+        "baseStats",
+        "completeAbilitySlots",
+        "learnset",
+        "releasedAvailability"
+      ]
+    },
+    "pombon": {
+      "source": "https://windswaves.pokemon.com/en-us/",
+      "confirmed": {
+        "name": "Pombon",
+        "type": "fire",
+        "announcedAbility": "blaze"
+      },
+      "unknown": [
+        "nationalDexNumber",
+        "baseStats",
+        "completeAbilitySlots",
+        "learnset",
+        "releasedAvailability"
+      ]
+    },
+    "gecqua": {
+      "source": "https://windswaves.pokemon.com/en-us/",
+      "confirmed": {
+        "name": "Gecqua",
+        "type": "water",
+        "announcedAbility": "torrent"
+      },
+      "unknown": [
+        "nationalDexNumber",
+        "baseStats",
+        "completeAbilitySlots",
+        "learnset",
+        "releasedAvailability"
+      ]
+    }
+  },
+  "coreMoveRows": 920,
+  "supplementalMoveRows": 18,
+  "coreMovesWithoutEffectId": 94,
+  "historicalMoveRows": 204,
+  "movesWithHistoricalRows": 173,
+  "historicalVersionGroups": 10,
+  "learnsetSourceRows": 665810,
+  "varietiesWithoutAnyLearnsetRows": 34,
+  "learnsetsByVersionGroup": {
+    "red-blue": {
+      "rows": 4128,
+      "varieties": 151,
+      "species": 151
+    },
+    "yellow": {
+      "rows": 4152,
+      "varieties": 151,
+      "species": 151
+    },
+    "gold-silver": {
+      "rows": 9056,
+      "varieties": 251,
+      "species": 251
+    },
+    "crystal": {
+      "rows": 9286,
+      "varieties": 251,
+      "species": 251
+    },
+    "ruby-sapphire": {
+      "rows": 13955,
+      "varieties": 389,
+      "species": 386
+    },
+    "emerald": {
+      "rows": 19304,
+      "varieties": 389,
+      "species": 386
+    },
+    "firered-leafgreen": {
+      "rows": 16486,
+      "varieties": 390,
+      "species": 386
+    },
+    "diamond-pearl": {
+      "rows": 26301,
+      "varieties": 501,
+      "species": 493
+    },
+    "platinum": {
+      "rows": 30897,
+      "varieties": 508,
+      "species": 493
+    },
+    "heartgold-soulsilver": {
+      "rows": 32216,
+      "varieties": 508,
+      "species": 493
+    },
+    "black-white": {
+      "rows": 33756,
+      "varieties": 667,
+      "species": 649
+    },
+    "colosseum": {
+      "rows": 12976,
+      "varieties": 389,
+      "species": 386
+    },
+    "xd": {
+      "rows": 15694,
+      "varieties": 389,
+      "species": 386
+    },
+    "black-2-white-2": {
+      "rows": 41544,
+      "varieties": 673,
+      "species": 649
+    },
+    "x-y": {
+      "rows": 42886,
+      "varieties": 784,
+      "species": 721
+    },
+    "omega-ruby-alpha-sapphire": {
+      "rows": 54392,
+      "varieties": 811,
+      "species": 721
+    },
+    "sun-moon": {
+      "rows": 49542,
+      "varieties": 944,
+      "species": 802
+    },
+    "ultra-sun-ultra-moon": {
+      "rows": 62021,
+      "varieties": 959,
+      "species": 807
+    },
+    "lets-go-pikachu-lets-go-eevee": {
+      "rows": 5776,
+      "varieties": 188,
+      "species": 153
+    },
+    "sword-shield": {
+      "rows": 44207,
+      "varieties": 750,
+      "species": 664
+    },
+    "the-isle-of-armor": {
+      "rows": 0,
+      "varieties": 0,
+      "species": 0
+    },
+    "the-crown-tundra": {
+      "rows": 0,
+      "varieties": 0,
+      "species": 0
+    },
+    "brilliant-diamond-shining-pearl": {
+      "rows": 25678,
+      "varieties": 508,
+      "species": 493
+    },
+    "legends-arceus": {
+      "rows": 5449,
+      "varieties": 261,
+      "species": 242
+    },
+    "scarlet-violet": {
+      "rows": 54266,
+      "varieties": 870,
+      "species": 733
+    },
+    "the-teal-mask": {
+      "rows": 0,
+      "varieties": 0,
+      "species": 0
+    },
+    "the-indigo-disk": {
+      "rows": 0,
+      "varieties": 0,
+      "species": 0
+    },
+    "red-green-japan": {
+      "rows": 4128,
+      "varieties": 151,
+      "species": 151
+    },
+    "blue-japan": {
+      "rows": 4128,
+      "varieties": 151,
+      "species": 151
+    },
+    "legends-za": {
+      "rows": 23776,
+      "varieties": 512,
+      "species": 364
+    },
+    "mega-dimension": {
+      "rows": 0,
+      "varieties": 0,
+      "species": 0
+    },
+    "champions": {
+      "rows": 19810,
+      "varieties": 319,
+      "species": 208
+    }
+  },
+  "speciesByRegionalDex": {
+    "national": 1025,
+    "kanto": 151,
+    "original-johto": 251,
+    "hoenn": 202,
+    "original-sinnoh": 151,
+    "extended-sinnoh": 210,
+    "updated-johto": 256,
+    "original-unova": 156,
+    "updated-unova": 301,
+    "conquest-gallery": 200,
+    "kalos-central": 153,
+    "kalos-coastal": 153,
+    "kalos-mountain": 151,
+    "updated-hoenn": 211,
+    "original-alola": 302,
+    "original-melemele": 120,
+    "original-akala": 130,
+    "original-ulaula": 130,
+    "original-poni": 100,
+    "updated-alola": 403,
+    "updated-melemele": 150,
+    "updated-akala": 160,
+    "updated-ulaula": 160,
+    "updated-poni": 130,
+    "letsgo-kanto": 153,
+    "galar": 400,
+    "isle-of-armor": 211,
+    "crown-tundra": 210,
+    "hisui": 242,
+    "paldea": 400,
+    "kitakami": 200,
+    "blueberry": 243,
+    "lumiose-city": 232,
+    "hyperspace": 132,
+    "champions": 254
+  },
+  "availabilityPolicy": "Dex membership and learnset rows are evidence only. Missing rows mean unknown."
+}
