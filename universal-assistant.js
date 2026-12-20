@@ -28,6 +28,8 @@
   const abilityInput = $('universalEncounterAbility');
   const movesInput = $('universalEncounterMoves');
   const statusInput = $('universalEncounterStatusInput');
+  const catchOnlyFields = [...catchDetails.querySelectorAll('[data-catch-only]')];
+  const encounterOpen = { battle: false, catch: false };
   const assistantTabs = new Set(['lookup', 'raid', 'team']);
   const status = $('universalStatus');
   const retry = $('universalRetry');
@@ -41,6 +43,8 @@
   let catalog = null;
   let loading = false;
   let catalogVersion = null;
+  let catalogSpecies = null;
+  let selectedTeam = null;
   let artworkSelection = null;
   let stopArtwork = null;
   let species = null;
@@ -91,6 +95,7 @@
       if (regions.catalogVersion !== manifest.catalogVersion) throw new Error('Regional catalog version mismatch.');
       catalog = rows.map(row => buildSpecies(row, manifest.typeIds, regions));
       catalogVersion = manifest.catalogVersion;
+      catalogSpecies = new Map(catalog.map(entry => [entry.id, entry]));
       input.disabled = false;
       browse.disabled = false;
       updateSearch();
@@ -195,6 +200,7 @@
         species = null;
         updateOpponent(null, null);
         cancelArtwork();
+        refreshBattle();
       }
       return;
     }
@@ -286,6 +292,30 @@
       }
       if (!entries.length) chips.textContent = 'None';
     }
+    refreshBattle();
+  }
+
+  function refreshBattle() {
+    const ticket = encounter.snapshot();
+    if (root.hidden || !species || ticket.mode !== 'battle') {
+      assistantBattleView.update(null);
+      return;
+    }
+    const form = species.regions[regionIndex].forms[formIndex];
+    const team = selectedTeam && {
+      ...selectedTeam,
+      members: selectedTeam.members.map(member => {
+        const entry = catalogSpecies.get(member.speciesId);
+        const form = entry?.regions.flatMap(region => region.forms).find(form => form.key === member.formKey);
+        return { ...member, speciesName: entry?.name, form };
+      })
+    };
+    assistantBattleView.update({
+      version: catalogVersion,
+      opponent: { speciesId: species.id, formKey: form.key, types: form.types },
+      ruleset: ticket.ruleset, team, facts: ticket.facts,
+      current: () => !root.hidden && encounter.isCurrent(ticket)
+    });
   }
 
   function cancelArtwork() {
@@ -343,12 +373,15 @@
     const catching = encounter.snapshot().mode === 'catch';
     battleMode.setAttribute('aria-pressed', String(!catching));
     catchMode.setAttribute('aria-pressed', String(catching));
-    catchDetails.hidden = !catching;
+    catchDetails.open = encounterOpen[catching ? 'catch' : 'battle'];
+    for (const field of catchOnlyFields) field.hidden = !catching;
+    $('universalEncounterDetailsTitle').textContent = catching ? 'Encounter details' : 'Known opponent details';
+    renderHpField();
   }
 
   function renderHpField() {
     const estimated = hpKind.value === 'percent';
-    $('universalHpValueField').hidden = !hpKind.value;
+    $('universalHpValueField').hidden = encounter.snapshot().mode !== 'catch' || !hpKind.value;
     $('universalHpValueLabel').textContent = estimated ? 'Estimated HP (%)' : 'Exact current HP';
     hpInput.inputMode = estimated ? 'decimal' : 'numeric';
     hpInput.step = estimated ? 'any' : '1';
@@ -398,12 +431,16 @@
     });
     encounterStatus.textContent = '';
     showKeepDetails();
+    refreshBattle();
   }
 
   function setMode(mode) {
+    const previous = encounter.snapshot().mode;
     if (!encounter.setMode(mode)) return;
+    encounterOpen[previous] = catchDetails.open;
     renderMode();
     refreshPendingArtwork();
+    refreshBattle();
   }
 
   function refreshTeams() {
@@ -422,13 +459,21 @@
       activeTeam.value = selectedTeamId || '';
       activeTeam.disabled = false;
       teamMessage.hidden = true;
-      if (encounter.setTeam(teams.find(team => team.teamId === selectedTeamId))) refreshPendingArtwork();
+      selectedTeam = teams.find(team => team.teamId === selectedTeamId) || null;
+      if (encounter.setTeam(selectedTeam)) {
+        refreshPendingArtwork();
+        refreshBattle();
+      }
     } catch {
       activeTeam.replaceChildren(noTeam);
       activeTeam.disabled = true;
       teamMessage.textContent = 'Saved teams are unavailable.';
       teamMessage.hidden = false;
-      if (encounter.setTeam(null)) refreshPendingArtwork();
+      selectedTeam = null;
+      if (encounter.setTeam(null)) {
+        refreshPendingArtwork();
+        refreshBattle();
+      }
     }
   }
 
@@ -446,7 +491,10 @@
     refreshTeams();
   });
   gameContext.addEventListener('change', () => {
-    if (encounter.setRuleset(gameContext.value)) refreshPendingArtwork();
+    if (encounter.setRuleset(gameContext.value)) {
+      refreshPendingArtwork();
+      refreshBattle();
+    }
   });
   hpKind.addEventListener('change', () => {
     hpInput.value = '';
@@ -462,6 +510,7 @@
     showFacts();
     encounterStatus.textContent = 'New encounter started.';
     refreshPendingArtwork();
+    refreshBattle();
   });
   document.addEventListener('battlebuddy:teamschanged', refreshTeams);
   $('backupFile').addEventListener('battlebuddy:backuprestored', refreshTeams);
@@ -534,13 +583,17 @@
     const enabled = document.documentElement.dataset.game === 'battle-assistant';
     root.hidden = !enabled;
     $('legacyLookup').hidden = enabled;
-    if (!enabled) return;
+    if (!enabled) {
+      refreshBattle();
+      return;
+    }
     const active = document.querySelector('nav .tab.active');
     if (active && !assistantTabs.has(active.dataset.tab)) {
       document.querySelector('nav .tab[data-tab="lookup"]').click();
     }
     refreshTeams();
     refreshPendingArtwork();
+    refreshBattle();
     loadCatalog();
   }
   new MutationObserver(updateGame).observe(document.documentElement, {

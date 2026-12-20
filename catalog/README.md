@@ -21,3 +21,13 @@ The tool fetches missing text inputs from the pinned revisions. It checks the ex
 - Confirmed baseline data comes from the recorded primary source. Unresolved direct typing disagreements use possible evidence. Missing facts and game availability are unknown unless scoped evidence establishes otherwise. Coverage metrics describe presence in a source and are not completeness claims.
 
 The coverage report lists alternate varieties outside the candidate rule, ability gaps, unmatched Showdown names, any direct typing disagreements, and move and learnset coverage. The index includes neither artwork nor player data.
+
+## Assistant Battle data
+
+Generate the supplemental lookup asset against the current pinned catalog:
+
+```sh
+python3 tools/build-universal-battle-data.py --source-dir /tmp/battle-buddy-catalog-sources
+```
+
+The asset stores PokéAPI move properties and per-form offensive stats and ability slots. It also records positive move presence in the Sword/Shield and Scarlet/Violet version groups. That evidence does not confirm that an individual form or configured build can use a move in the selected game. Pinned Showdown fields identify timing-independent move metadata such as fixed hit counts and conditional properties. The Assistant reads this asset only for Battle Lookup. The Z-A context instead reads the existing Z-A move slice for a type-only comparison.
