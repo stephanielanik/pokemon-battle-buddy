@@ -104,6 +104,58 @@ html[data-game="battle-assistant"] #originalTeamCollection {
   border-radius: 10px;
 }
 
+#utMovesHint {
+  grid-column: 1 / -1;
+}
+
+.ut-autocomplete {
+  min-width: 0;
+}
+
+.ut-autocomplete label, .ut-autocomplete .hint, #utMovesHint {
+  margin: 0;
+}
+
+#utSuggestionStatus:empty {
+  display: none;
+}
+
+.ut-suggestions {
+  max-height: min(13rem, 35vh);
+  margin: 2px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.ut-suggestions li {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: 5px 9px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ut-suggestions li + li {
+  border-top: 1px solid var(--border);
+}
+
+.ut-suggestions li:hover, .ut-suggestions li[aria-selected="true"] {
+  background: var(--input);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.ut-suggestions small {
+  color: var(--muted);
+}
+
 .ut-status {
   margin-bottom: 0;
   overflow-wrap: anywhere;
@@ -116,6 +168,10 @@ html[data-game="battle-assistant"] #originalTeamCollection {
 
   .ut-actions button {
     flex: 1 1 auto;
+  }
+
+  .ut-moves {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

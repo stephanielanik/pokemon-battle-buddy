@@ -11,7 +11,9 @@
   const formSelect = $('utForm');
   const speciesSearch = $('utSpeciesSearch');
   const artworkCredit = $('utArtworkCredit');
+  const abilityInput = $('utAbility');
   const moveInputs = [...memberForm.querySelectorAll('.ut-move')];
+  const suggestions = assistantTeamSuggestions.connect(abilityInput, moveInputs, $('utSuggestionStatus'));
   let catalogPromise = null;
   let catalog = null;
   let nameAction = null;
@@ -40,6 +42,7 @@
 
   function closeEditors() {
     nameForm.hidden = memberForm.hidden = copyForm.hidden = true;
+    suggestions.update();
     nameAction = editing = copyOperation = editorArtworkKey = null;
     $('utEditorThumbnail').replaceChildren();
   }
@@ -279,7 +282,12 @@
     formSelect.replaceChildren(...(entries.length ? entries : [option('', 'Choose a species first')]));
     formSelect.value = selected || forms[0]?.key || '';
     formSelect.disabled = !forms.length;
+    updateEditorForm();
+  }
+
+  function updateEditorForm() {
     updateEditorIdentity();
+    suggestions.update(catalog?.version, speciesSelect.value, formSelect.value);
   }
 
   function updateEditorIdentity() {
@@ -311,7 +319,7 @@
     speciesSearch.value = '';
     $('utNickname').value = member?.nickname || '';
     $('utLevel').value = member?.level ?? '';
-    $('utAbility').value = member?.ability || '';
+    abilityInput.value = member?.ability || '';
     $('utHeldItem').value = member?.heldItem || '';
     moveInputs.forEach((input, index) => { input.value = member?.moves[index] || ''; });
     updateSpeciesOptions(member?.speciesId);
@@ -385,7 +393,7 @@
   });
   speciesSearch.addEventListener('input', () => updateSpeciesOptions(speciesSelect.value));
   speciesSelect.addEventListener('change', () => updateForms(null));
-  formSelect.addEventListener('change', updateEditorIdentity);
+  formSelect.addEventListener('change', updateEditorForm);
   $('utNickname').addEventListener('input', updateEditorIdentity);
   memberForm.addEventListener('submit', event => {
     event.preventDefault();
@@ -398,7 +406,7 @@
       formKey: formSelect.value || null,
       nickname: $('utNickname').value.trim(),
       level: $('utLevel').value ? Number($('utLevel').value) : null,
-      ability: $('utAbility').value.trim(),
+      ability: abilityInput.value.trim(),
       heldItem: $('utHeldItem').value.trim(),
       moves: moveInputs.map(input => input.value.trim())
     };
