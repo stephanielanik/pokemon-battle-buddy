@@ -195,36 +195,43 @@
     <select id="utSourcePokemon" required></select>
     <div class="ut-actions"><button id="utCopy" type="submit" class="primary">Copy to team</button><button id="utCancelCopy" type="button">Cancel</button></div>
   </form>
-  <form id="utMemberForm" class="ut-editor" hidden>
-    <div class="ut-member-heading">
+  <form id="utMemberForm" class="panel profile-panel ut-profile-panel" hidden>
+    <div class="profile-heading">
       <div id="utEditorThumbnail"></div>
-      <div><h3 id="utMemberHeading" tabindex="-1">Edit Pokémon</h3><p id="utEditorIdentity" class="hint"></p></div>
+      <div><h2 id="utMemberHeading" tabindex="-1">Edit Pokémon</h2><p id="utEditorIdentity" class="hint"></p></div>
     </div>
     <p id="utCopiedFrom" class="hint" hidden></p>
     <p id="utCatalogStatus" class="hint" role="status" hidden></p>
-    <label for="utSpeciesSearch">Find species</label>
-    <input id="utSpeciesSearch" type="search" placeholder="Name or Pokédex number" autocomplete="off">
-    <div class="ut-fields">
+    <div class="profile-fields">
+      <label class="ut-full-field" for="utSpeciesSearch">Find species<input id="utSpeciesSearch" type="search" placeholder="Name or Pokédex number" autocomplete="off"></label>
       <label for="utSpecies">Species<select id="utSpecies"></select></label>
       <label for="utForm">Form<select id="utForm"></select></label>
+    </div>
+    <div class="profile-fields ut-profile-details">
       <label for="utNickname">Nickname<input id="utNickname" maxlength="40"></label>
       <label for="utLevel">Level<input id="utLevel" type="number" inputmode="numeric" min="1" max="100" step="1"></label>
       <div class="ut-autocomplete">
         <label for="utAbility">Ability<input id="utAbility" maxlength="100" autocomplete="off" aria-describedby="utAbilityHint"></label>
         <p id="utAbilityHint" class="hint">Suggestions are possible abilities for this form.</p>
       </div>
+      <label for="utNature">Nature
+        <select id="utNature" aria-describedby="utNatureHint"></select>
+        <small id="utNatureHint" class="hint" aria-live="polite"></small>
+      </label>
       <label for="utHeldItem">Held item<input id="utHeldItem" maxlength="100"></label>
     </div>
     <p id="utSuggestionStatus" class="hint" role="status"></p>
-    <fieldset class="ut-fields ut-moves">
+    <fieldset class="move-fields">
       <legend>Configured moves</legend>
       <p id="utMovesHint" class="hint">Suggestions show recorded learnsets. Save the moves this Pokémon actually knows.</p>
-      <div class="ut-autocomplete"><label for="utMove1">Move 1<input id="utMove1" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
-      <div class="ut-autocomplete"><label for="utMove2">Move 2<input id="utMove2" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
-      <div class="ut-autocomplete"><label for="utMove3">Move 3<input id="utMove3" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
-      <div class="ut-autocomplete"><label for="utMove4">Move 4<input id="utMove4" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
+      <div class="profile-fields">
+        <div class="ut-autocomplete"><label for="utMove1">Move 1<input id="utMove1" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
+        <div class="ut-autocomplete"><label for="utMove2">Move 2<input id="utMove2" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
+        <div class="ut-autocomplete"><label for="utMove3">Move 3<input id="utMove3" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
+        <div class="ut-autocomplete"><label for="utMove4">Move 4<input id="utMove4" class="ut-move" maxlength="60" autocomplete="off" aria-describedby="utMovesHint"></label></div>
+      </div>
     </fieldset>
-    <div class="ut-actions"><button type="submit" class="primary">Save Pokémon</button><button id="utCancelMember" type="button">Cancel</button></div>
+    <div class="profile-actions"><button type="submit" class="primary">Save Pokémon</button><button id="utCancelMember" type="button">Cancel</button></div>
   </form>
   <p id="utStatus" class="hint ut-status" role="status"></p>
   <p id="utArtworkCredit" class="hint ut-artwork-credit" hidden>Artwork © Pokémon · via <a href="https://pokeapi.co/sprites" target="_blank" rel="noopener noreferrer">PokéAPI</a></p>

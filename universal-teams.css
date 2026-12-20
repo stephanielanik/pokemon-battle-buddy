@@ -42,7 +42,7 @@ html[data-game="battle-assistant"] #originalTeamCollection {
   margin: 0;
 }
 
-.ut-toolbar select, .ut-fields select, .ut-fields input {
+.ut-toolbar select {
   width: 100%;
   min-width: 0;
 }
@@ -90,30 +90,35 @@ html[data-game="battle-assistant"] #originalTeamCollection {
   margin-top: 12px;
 }
 
-.ut-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
+.ut-profile-panel {
+  margin-top: 14px;
 }
 
-.ut-moves {
-  margin: 10px 0 0;
-  padding: 8px;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+.ut-profile-panel .profile-heading h2 {
+  margin: 6px 0 8px;
 }
 
-#utMovesHint {
+.ut-full-field {
   grid-column: 1 / -1;
+}
+
+.ut-profile-details {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
 }
 
 .ut-autocomplete {
   min-width: 0;
 }
 
-.ut-autocomplete label, .ut-autocomplete .hint, #utMovesHint {
-  margin: 0;
+#utAbilityHint, #utNatureHint {
+  display: block;
+  margin: 5px 0 0;
+}
+
+#utNatureHint:empty {
+  display: none;
 }
 
 #utSuggestionStatus:empty {
@@ -162,20 +167,12 @@ html[data-game="battle-assistant"] #originalTeamCollection {
 }
 
 @media (max-width: 480px) {
-  .ut-fields label {
-    min-width: 0;
-  }
-
   .ut-actions button {
     flex: 1 1 auto;
   }
-
-  .ut-moves {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
-.universal-teams select {
+.ut-toolbar select, .ut-editor select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -188,18 +185,14 @@ html[data-game="battle-assistant"] #originalTeamCollection {
   font: inherit;
 }
 
-#utSpeciesSearch {
-  width: 100%;
+.ut-profile-panel .profile-fields input,
+.ut-profile-panel .profile-fields select,
+.ut-profile-panel .profile-actions button {
+  min-height: 44px;
 }
 
 .ut-actions button:disabled {
   opacity: .45;
-}
-
-@media (max-width: 480px) {
-  .ut-editor > div.ut-fields > label:nth-child(-n+2) {
-    grid-column: 1 / -1;
-  }
 }
 
 #utMemberHeading:focus {
@@ -239,6 +232,24 @@ html[data-game="battle-assistant"] #originalTeamCollection {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.ut-profile-panel .ut-thumbnail {
+  width: 120px;
+  height: 120px;
+  border-radius: 14px;
+}
+
+@media (max-width: 520px) {
+  .ut-profile-panel .ut-thumbnail {
+    width: 82px;
+    height: 82px;
+  }
+
+  .ut-profile-panel .profile-fields input,
+  .ut-profile-panel .profile-fields select {
+    font-size: 16px;
+  }
 }
 
 #utEditorIdentity, .ut-artwork-credit {
