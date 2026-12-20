@@ -983,9 +983,8 @@ $('profileForm').addEventListener('submit',e=>{
   loadEvolution(p,editingRecordId);
 });
 
-// v0.6.1: update checks use a fresh HTML request, not cached JS.
-// Existing localStorage data (team, game, theme) is never cleared.
-const APP_VERSION='1.24.0';
+// Keep the release marker, browser bundle filename, and this version in sync.
+const APP_VERSION='2.0.0';
 // Display the version of this JavaScript bundle, not a stale value baked into HTML.
 $('installedVersion').textContent=APP_VERSION;
 let updateChecking=false,updateAvailable=false,lastUpdateCheck=0;
@@ -1017,13 +1016,14 @@ async function checkForUpdates(manual=false){
     const markup=await response.text();
     const doc=new DOMParser().parseFromString(markup,'text/html');
     const latest=doc.querySelector('meta[name="battle-buddy-version"]')?.content;
-    if(latest && compareVersionStrings(latest,APP_VERSION)>0){
+    const versionOrder=latest?compareVersionStrings(latest,APP_VERSION):null;
+    if(versionOrder===1){
       updateAvailable=true;$('updateBanner').hidden=false;
       status.textContent='Version '+latest+' is available.';
-    }else if(latest && compareVersionStrings(latest,APP_VERSION)<=0){
+    }else if(versionOrder!==null){
       updateAvailable=false;$('updateBanner').hidden=true;
       if(manual){
-        status.textContent=compareVersionStrings(latest,APP_VERSION)===0
+        status.textContent=versionOrder===0
           ?'You have the latest version.'
           :'Installed version '+APP_VERSION+' is newer than the published version marker ('+latest+'). No update is needed.';
       }
@@ -1248,12 +1248,14 @@ function downloadBackup(version){
     link.href=url;link.download='battle-buddy-backup-v'+version+'-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    status.textContent=version===6?'Complete v6 backup prepared.':'Legacy v5 backup prepared. Named universal teams are excluded.';
+    status.textContent=version===6
+      ?'Complete v6 backup prepared. Z-A Berry Inventory and Donut Lab history are excluded.'
+      :'Legacy v5 backup prepared. Named universal teams and their Pokémon builds are excluded.';
   }catch(error){status.textContent='Export failed: '+error.message}
 }
 $('exportTeam').addEventListener('click',()=>downloadBackup(6));
 $('exportLegacyTeam').addEventListener('click',()=>{
-  if(confirm('Export a legacy v5 backup? It excludes all named universal teams. Keep a complete v6 backup of those teams.'))downloadBackup(5);
+  if(confirm('Export a legacy v5 backup? It excludes named universal teams and newer data unsupported by v5, including their independent Pokémon builds and movesets. Z-A Berry Inventory and Donut Lab history are also excluded. Use v6 to back up your universal teams.'))downloadBackup(5);
 });
 $('importTeam').addEventListener('click',()=>$('backupFile').click());
 let backupImportRun=0;

@@ -10,7 +10,7 @@ const manifest = JSON.parse(read('catalog/manifest.json'));
 const data = JSON.parse(read(`catalog/battle.${manifest.catalogVersion}.json`));
 const models = JSON.parse(read('catalog/' + manifest.index.file));
 const context = vm.createContext({});
-const legacy = read('app-1.24.5.js');
+const legacy = read('app.js');
 vm.runInContext(legacy.slice(0, legacy.indexOf('const $=')), context);
 vm.runInContext(read('universal-battle.js'), context);
 const { engine, typeIds, chart } = vm.runInContext(`({

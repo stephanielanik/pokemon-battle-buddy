@@ -2,6 +2,9 @@
 // Extract pure scoring functions so the DOM-dependent application need not execute.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync('app.js','utf8');
+const helpersStart=source.indexOf('const NATURES=');
+const helpersEnd=source.indexOf('const HELD_ITEM_SUGGESTIONS=',helpersStart);
+assert(helpersStart>=0&&helpersEnd>helpersStart,'Production nature and held-item helpers found');
 const start=source.indexOf('function expectedHits(');
 const end=source.indexOf("\n$('compareNewMove').addEventListener",start);
 assert(start>=0&&end>start,'Move advisor functions found');
@@ -11,6 +14,7 @@ const context={
   title:x=>x
 };
 vm.createContext(context);
+vm.runInContext(source.slice(helpersStart,helpersEnd),context);
 vm.runInContext(source.slice(start,end),context);
 function move(name,type,category,power,accuracy=100){
   return {name,type:{name:type},damage_class:{name:category},power,accuracy,meta:{drain:name==='giga-drain'?50:0},stat_changes:[],target:{name:'selected-pokemon'}};

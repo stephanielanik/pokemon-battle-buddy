@@ -7,7 +7,8 @@ const { execFileSync } = require('node:child_process');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const html = read('index.html');
-const app = read(html.match(/<script src="(app[^"]+)"/)[1]);
+const bundleName = markup => markup.match(/<script src="(app[^"]+)"/)[1];
+const app = read(bundleName(html));
 const teamStorage = read('universal-team-store.js');
 const catalog = JSON.parse(read('za-battle-catalog.json'));
 
@@ -105,6 +106,31 @@ function start(initialStorage = {}, source = app, markup = html) {
 const pikachu = { recordId: 'party-pikachu', id: 25, name: 'pikachu', types: ['electric'] };
 const eevee = { recordId: 'box-eevee', id: 133, name: 'eevee', types: ['normal'] };
 const inventory = [{ name: 'Charcoal', category: 'held', quantity: 3 }];
+
+test('a cached v1.24.5 bundle cannot serve the 2.0.0 Pages upgrade', () => {
+  const oldHtml = execFileSync('git', ['show', '0daa185:index.html'], {
+    cwd: path.join(__dirname, '..'), encoding: 'utf8'
+  });
+  const page = 'https://stephanielanik.github.io/pokemon-battle-buddy/';
+  const oldUrl = new URL(bundleName(oldHtml), page);
+  const newUrl = new URL(bundleName(html), page);
+  assert.equal(oldUrl.pathname, '/pokemon-battle-buddy/app-1.24.5.js');
+  assert.equal(newUrl.pathname, '/pokemon-battle-buddy/app-2.0.0.js');
+  const cache = new Map([[oldUrl.href, read(bundleName(oldHtml))]]);
+  const load = url => {
+    if (!cache.has(url.href)) cache.set(url.href, read(url.pathname.split('/').pop()));
+    return cache.get(url.href);
+  };
+  const previous = start({ battleBuddyGame: 'sword' }, load(oldUrl), oldHtml);
+  assert.equal(previous.element('installedVersion').textContent, '1.24.5');
+  const candidate = start(previous.storageSnapshot(), load(newUrl));
+  assert.equal(candidate.element('installedVersion').textContent, '2.0.0');
+  assert.match(html, /name="battle-buddy-version" content="2\.0\.0"/);
+  assert.equal(load(newUrl), read('app.js'));
+  assert.equal(candidate.element('game').value, 'battle-assistant');
+  candidate.choose('battle-assistant');
+  assert.equal(start(candidate.storageSnapshot(), load(newUrl)).element('game').value, 'battle-assistant');
+});
 
 test('Shield uses Galar forms and the standard type matchup', () => {
   const app = start({ battleBuddyGame: 'shield' });
@@ -357,19 +383,42 @@ const violetTeams = {
 };
 
 test('complete v6 round-trips named teams, selected team, exact forms, roster order and builds', async () => {
+  const games = ['shield', 'legends-za', 'battle-assistant', 'sword', 'lets-go-pikachu', 'lets-go-eevee'];
+  const gameCollections = Object.fromEntries(games.map(key => [key, { team: [pikachu], box: [eevee] }]));
+  const gameItemBanks = Object.fromEntries(games.map((key, i) => [key, [{ ...inventory[0], quantity: i + 1 }]]));
+  const machineBanks = { shield: { TM02: 1 }, sword: { TR01: 3 } };
+  const localOnly = {
+    battleBuddyZABerryInventory: { Cheri: 4 },
+    battleBuddyDonutHistory: [{ berries: ['Cheri'] }]
+  };
   const source = start({
+    ...localOnly,
     [namedTeamKey]: violetTeams,
     battleBuddyGame: 'battle-assistant',
-    battleBuddyGameCollections: { shield: { team: [pikachu], box: [] }, 'legends-za': { team: [], box: [eevee] } }
+    battleBuddyGameCollections: gameCollections,
+    battleBuddyGameItemBanks: gameItemBanks,
+    battleBuddyMachineBanks: machineBanks
   });
   const backup = JSON.parse(source.run('JSON.stringify(backupPayload())'));
   assert.equal(backup.schemaVersion, 6);
+  assert.deepEqual(backup.gameCollections, gameCollections);
+  assert.deepEqual(backup.gameItemBanks, gameItemBanks);
+  assert.deepEqual(backup.machineBanks, machineBanks);
+  assert.deepEqual(Object.keys(backup).sort(), [
+    'exportedAt', 'format', 'game', 'gameCollections', 'gameItemBanks', 'machineBanks',
+    'schemaVersion', 'theme', 'universalTeams'
+  ]);
   const target = start();
   await target.importBackup(backup);
   assert.deepEqual(target.stored(namedTeamKey), violetTeams);
   assert.equal(target.activeGame(), 'battle-assistant');
-  assert.equal(target.stored('battleBuddyGameCollections').shield.team[0].recordId, pikachu.recordId);
-  assert.equal(target.stored('battleBuddyGameCollections')['legends-za'].box[0].recordId, eevee.recordId);
+  assert.deepEqual(target.stored('battleBuddyGameCollections'), gameCollections);
+  assert.deepEqual(target.stored('battleBuddyGameItemBanks'), gameItemBanks);
+  assert.deepEqual(target.stored('battleBuddyMachineBanks'), machineBanks);
+  for (const key of Object.keys(localOnly)) assert.equal(target.stored(key), null);
+  const existingDevice = start(localOnly);
+  await existingDevice.importBackup(backup);
+  for (const [key, value] of Object.entries(localOnly)) assert.deepEqual(existingDevice.stored(key), value);
   const reloaded = start(target.storageSnapshot());
   assert.deepEqual(reloaded.exportBackup(6).universalTeams, violetTeams);
 });

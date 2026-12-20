@@ -1,6 +1,6 @@
 # Universal catalog
 
-This catalog serves Stage 1. Existing lookup screens do not read it. The generated manifest points to a compact English index and a separate source coverage report. Browser consumers can fetch the manifest, use its field lists to decode the index, and load versioned files by their manifest URLs. Detailed records are reserved for a later stage. The manifest specifies placeholder artwork.
+The Assistant reads the generated manifest, compact English search index, and separate form mappings. The coverage report records the source audit. Shield and Z-A use their existing lookup paths. Published Assistant lookup uses placeholder artwork and a link to the official Pokédex.
 
 ## Rebuild and validate
 
@@ -30,4 +30,4 @@ Generate the supplemental lookup asset against the current pinned catalog:
 python3 tools/build-universal-battle-data.py --source-dir /tmp/battle-buddy-catalog-sources
 ```
 
-The asset stores PokéAPI move properties and per-form offensive stats and ability slots. It also records positive move presence in the Sword/Shield and Scarlet/Violet version groups. That evidence does not confirm that an individual form or configured build can use a move in the selected game. Pinned Showdown fields identify timing-independent move metadata such as fixed hit counts and conditional properties. The Assistant reads this asset only for Battle Lookup. The Z-A context instead reads the existing Z-A move slice for a type-only comparison.
+The asset stores PokéAPI move properties and per-form offensive stats and ability slots. It also records positive move presence in the Sword/Shield and Scarlet/Violet version groups. That evidence does not confirm that an individual form or configured build can use a move in the selected game. Pinned Showdown fields identify timing-independent move metadata such as fixed hit counts and conditional properties. Assistant Battle and Catch Lookup share this asset. The Z-A context uses the existing Z-A move slice and separately reviewed real-time Catch effects.
