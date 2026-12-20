@@ -984,7 +984,7 @@ $('profileForm').addEventListener('submit',e=>{
 });
 
 // Keep the release marker, browser bundle filename, and this version in sync.
-const APP_VERSION='2.0.0';
+const APP_VERSION='2.0.1';
 // Display the version of this JavaScript bundle, not a stale value baked into HTML.
 $('installedVersion').textContent=APP_VERSION;
 let updateChecking=false,updateAvailable=false,lastUpdateCheck=0;

@@ -1,4 +1,4 @@
-# Pokémon Battle Buddy 2.0.0
+# Pokémon Battle Buddy 2.0.1
 
 Battle Buddy is a static, mobile-friendly Pokémon lookup and team companion. It has three game modes and stores player data in the current browser. It does not require an account or API key.
 
@@ -8,7 +8,7 @@ From the repository root, run `python3 -m http.server 8000` and open http://loca
 
 ## Application structure and GitHub Pages
 
-- `index.html` defines the entry page, release marker, and relative asset URLs. `app.js` is the editable application source. The page loads the matching release bundle, `app-2.0.0.js`. The prior `app-1.24.5.js` bundle remains available at its existing URL.
+- `index.html` defines the entry page, release marker, and relative asset URLs. `app.js` is the editable application source. The page loads the matching release bundle, `app-2.0.1.js`. Prior bundles remain available at their existing URLs.
 - `universal-*.js` and `universal-*.css` provide Assistant lookup, team editing, artwork handling, Battle and Catch recommendations, and their interface. The legacy styles, images, Z-A battle catalog, Berry Inventory, and Donut Lab assets are also served from the root.
 - `catalog/` contains the versioned Assistant index, form mappings, artwork IDs, coverage report, and recommendation data. See [catalog rebuild instructions](catalog/README.md) for pinned inputs. `tools/` contains the generators, and `tests/` contains the Node regression suite.
 
@@ -34,6 +34,11 @@ Battle Buddy publishes from **main / (root)** on GitHub Pages. Publish the compl
 Import accepts v1–v6. Older backups preserve existing universal teams. Complete v6 imports validate the payload before writing and replace the saved universal teams after confirmation. Both use the app's transactional recovery path. Export backups manually before moving between browsers or devices.
 
 ## Version history
+
+### 2.0.1
+
+- Universal Team editing suggests abilities and moves from the selected form. Manual entries remain supported.
+- The editor uses the shared profile layout and can save each team member’s optional Nature in v6 exports without changing the backup format.
 
 ## Version 0.2
 - Game selector remembers Sword, Shield, Let's Go Pikachu/Eevee, or Legends: Z-A.

@@ -107,29 +107,39 @@ const pikachu = { recordId: 'party-pikachu', id: 25, name: 'pikachu', types: ['e
 const eevee = { recordId: 'box-eevee', id: 133, name: 'eevee', types: ['normal'] };
 const inventory = [{ name: 'Charcoal', category: 'held', quantity: 3 }];
 
-test('a cached v1.24.5 bundle cannot serve the 2.0.0 Pages upgrade', () => {
-  const oldHtml = execFileSync('git', ['show', '0daa185:index.html'], {
-    cwd: path.join(__dirname, '..'), encoding: 'utf8'
-  });
+test('cached earlier bundles and editor assets cannot serve the 2.0.1 Pages upgrade', () => {
   const page = 'https://stephanielanik.github.io/pokemon-battle-buddy/';
-  const oldUrl = new URL(bundleName(oldHtml), page);
   const newUrl = new URL(bundleName(html), page);
-  assert.equal(oldUrl.pathname, '/pokemon-battle-buddy/app-1.24.5.js');
-  assert.equal(newUrl.pathname, '/pokemon-battle-buddy/app-2.0.0.js');
-  const cache = new Map([[oldUrl.href, read(bundleName(oldHtml))]]);
-  const load = url => {
-    if (!cache.has(url.href)) cache.set(url.href, read(url.pathname.split('/').pop()));
-    return cache.get(url.href);
-  };
-  const previous = start({ battleBuddyGame: 'sword' }, load(oldUrl), oldHtml);
-  assert.equal(previous.element('installedVersion').textContent, '1.24.5');
-  const candidate = start(previous.storageSnapshot(), load(newUrl));
-  assert.equal(candidate.element('installedVersion').textContent, '2.0.0');
-  assert.match(html, /name="battle-buddy-version" content="2\.0\.0"/);
-  assert.equal(load(newUrl), read('app.js'));
-  assert.equal(candidate.element('game').value, 'battle-assistant');
-  candidate.choose('battle-assistant');
-  assert.equal(start(candidate.storageSnapshot(), load(newUrl)).element('game').value, 'battle-assistant');
+  assert.equal(newUrl.pathname, '/pokemon-battle-buddy/app-2.0.1.js');
+  assert.match(html, /name="battle-buddy-version" content="2\.0\.1"/);
+  const editorAssets = ['universal-team-store.js', 'universal-teams.js',
+    'universal-team-suggestions.js', 'universal-teams.css'];
+  for (const asset of editorAssets) assert.ok(html.includes('"' + asset + '?v=2.0.1"'));
+
+  for (const [version, commit, game] of [
+    ['1.24.5', '0daa185', 'sword'],
+    ['2.0.0', '86392a78', 'battle-assistant']
+  ]) {
+    const oldHtml = execFileSync('git', ['show', commit + ':index.html'], {
+      cwd: path.join(__dirname, '..'), encoding: 'utf8'
+    });
+    const oldUrl = new URL(bundleName(oldHtml), page);
+    assert.equal(oldUrl.pathname, '/pokemon-battle-buddy/app-' + version + '.js');
+    for (const asset of editorAssets) assert.ok(!oldHtml.includes('"' + asset + '?v=2.0.1"'));
+    const cache = new Map([[oldUrl.href, read(bundleName(oldHtml))]]);
+    const load = url => {
+      if (!cache.has(url.href)) cache.set(url.href, read(url.pathname.split('/').pop()));
+      return cache.get(url.href);
+    };
+    const previous = start({ battleBuddyGame: game }, load(oldUrl), oldHtml);
+    assert.equal(previous.element('installedVersion').textContent, version);
+    const candidate = start(previous.storageSnapshot(), load(newUrl));
+    assert.equal(candidate.element('installedVersion').textContent, '2.0.1');
+    assert.equal(load(newUrl), read('app.js'));
+    assert.equal(candidate.element('game').value, 'battle-assistant');
+    candidate.choose('battle-assistant');
+    assert.equal(start(candidate.storageSnapshot(), load(newUrl)).element('game').value, 'battle-assistant');
+  }
 });
 
 test('Shield uses Galar forms and the standard type matchup', () => {
