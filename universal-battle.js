@@ -212,5 +212,5 @@ const assistantBattle = (() => {
     return moves;
   }
 
-  return { evaluate, moveIndex, zaIndex };
+  return { evaluate, moveIndex, zaIndex, abilityState, effectiveness };
 })();

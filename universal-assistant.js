@@ -200,7 +200,7 @@
         species = null;
         updateOpponent(null, null);
         cancelArtwork();
-        refreshBattle();
+        refreshAdvice();
       }
       return;
     }
@@ -292,13 +292,14 @@
       }
       if (!entries.length) chips.textContent = 'None';
     }
-    refreshBattle();
+    refreshAdvice();
   }
 
-  function refreshBattle() {
+  function refreshAdvice() {
     const ticket = encounter.snapshot();
-    if (root.hidden || !species || ticket.mode !== 'battle') {
+    if (root.hidden || !species) {
       assistantBattleView.update(null);
+      assistantCatchView.update(null);
       return;
     }
     const form = species.regions[regionIndex].forms[formIndex];
@@ -310,12 +311,14 @@
         return { ...member, speciesName: entry?.name, form };
       })
     };
-    assistantBattleView.update({
+    const config = {
       version: catalogVersion,
       opponent: { speciesId: species.id, formKey: form.key, types: form.types },
       ruleset: ticket.ruleset, team, facts: ticket.facts,
       current: () => !root.hidden && encounter.isCurrent(ticket)
-    });
+    };
+    assistantBattleView.update(ticket.mode === 'battle' ? config : null);
+    assistantCatchView.update(ticket.mode === 'catch' ? config : null);
   }
 
   function cancelArtwork() {
@@ -431,7 +434,7 @@
     });
     encounterStatus.textContent = '';
     showKeepDetails();
-    refreshBattle();
+    refreshAdvice();
   }
 
   function setMode(mode) {
@@ -440,7 +443,7 @@
     encounterOpen[previous] = catchDetails.open;
     renderMode();
     refreshPendingArtwork();
-    refreshBattle();
+    refreshAdvice();
   }
 
   function refreshTeams() {
@@ -462,7 +465,7 @@
       selectedTeam = teams.find(team => team.teamId === selectedTeamId) || null;
       if (encounter.setTeam(selectedTeam)) {
         refreshPendingArtwork();
-        refreshBattle();
+        refreshAdvice();
       }
     } catch {
       activeTeam.replaceChildren(noTeam);
@@ -472,7 +475,7 @@
       selectedTeam = null;
       if (encounter.setTeam(null)) {
         refreshPendingArtwork();
-        refreshBattle();
+        refreshAdvice();
       }
     }
   }
@@ -493,7 +496,7 @@
   gameContext.addEventListener('change', () => {
     if (encounter.setRuleset(gameContext.value)) {
       refreshPendingArtwork();
-      refreshBattle();
+      refreshAdvice();
     }
   });
   hpKind.addEventListener('change', () => {
@@ -510,7 +513,7 @@
     showFacts();
     encounterStatus.textContent = 'New encounter started.';
     refreshPendingArtwork();
-    refreshBattle();
+    refreshAdvice();
   });
   document.addEventListener('battlebuddy:teamschanged', refreshTeams);
   $('backupFile').addEventListener('battlebuddy:backuprestored', refreshTeams);
@@ -584,7 +587,7 @@
     root.hidden = !enabled;
     $('legacyLookup').hidden = enabled;
     if (!enabled) {
-      refreshBattle();
+      refreshAdvice();
       return;
     }
     const active = document.querySelector('nav .tab.active');
@@ -593,7 +596,7 @@
     }
     refreshTeams();
     refreshPendingArtwork();
-    refreshBattle();
+    refreshAdvice();
     loadCatalog();
   }
   new MutationObserver(updateGame).observe(document.documentElement, {

@@ -54,6 +54,7 @@ def build_moves(inputs):
                 for s, n in zip(sections, sections[1:] + [None])}
     categories = {"1": "status", "2": "physical", "3": "special"}
     moves = []
+    catch_effects = {}
     for row in rows(inputs, "moves"):
         move_id, slug = row["id"], row["identifier"]
         if int(move_id) >= 10000 or not int(row["type_id"]) in range(1, 19):
@@ -78,6 +79,27 @@ def build_moves(inputs):
             flags.append("recoil")
         if re.search(r"\bvolatileStatus: ['\"]mustrecharge['\"]", block):
             flags.append("recharge")
+        effects = []
+        for pattern, effect in (
+            (r"ohko", "ohko"), (r"selfdestruct", "self-faint"),
+            (r"mindBlownRecoil|hasCrashDamage|struggleRecoil", "user-damage"),
+            (r"multihit", "multi-hit"), (r"damage", "fixed-or-variable-damage"),
+        ):
+            if field(r"(?:" + pattern + r")"):
+                effects.append(effect)
+        if has(r"damageCallback\("):
+            effects.append("fixed-or-variable-damage")
+        for pattern, effect in (
+            (r"\bstatus: ['\"](?:psn|tox)['\"]", "poison"),
+            (r"\bstatus: ['\"]brn['\"]", "burn"),
+            (r"\bvolatileStatus: ['\"]confusion['\"]", "confusion"),
+            (r"\bvolatileStatus: ['\"](?:partiallytrapped|leechseed|saltcure|curse|perishsong|futuremove|nightmare)['\"]"
+             r"|\baddVolatile\(['\"](?:perishsong|curse)['\"]", "residual"),
+        ):
+            if re.search(pattern, block):
+                effects.append(effect)
+        if effects:
+            catch_effects[slug] = effects
         moves.append([
             slug, name, types[row["type_id"]], categories[row["damage_class_id"]],
             int(row["power"]) if row["power"] else None,
@@ -85,7 +107,7 @@ def build_moves(inputs):
             int(row["priority"]) if row["priority"] else None, observed.get(move_id, 0),
             int(fixed_hit[1]) if fixed_hit else 1, flags,
         ])
-    return moves
+    return moves, catch_effects
 
 
 def build_profiles(inputs, identities):
@@ -116,18 +138,22 @@ def main():
     manifest = json.loads((catalog / "manifest.json").read_text())
     version = manifest["catalogVersion"]
     identities = json.loads((catalog / f"artwork.{version}.json").read_text())["pokemonIds"]
+    moves, catch_effects = build_moves(inputs)
     data = {"schemaVersion": 1, "catalogVersion": version,
             "sources": {"pokeapi": CATALOG["POKEAPI"], "showdown": CATALOG["SHOWDOWN"]},
             "moveFields": ["id", "name", "type", "category", "power", "accuracy", "priority", "gameMask", "hits", "flags"],
             "gameMask": {"shield": 1, "scarlet-violet": 2},
             "profileFields": ["attack", "specialAttack", "abilities"],
-            "moves": build_moves(inputs), "profiles": build_profiles(inputs, identities)}
+            "moves": moves, "catchEffects": catch_effects, "profiles": build_profiles(inputs, identities)}
     args.output.mkdir(parents=True, exist_ok=True)
     output = args.output / f"battle.{version}.json"
     # Keep the generated asset compact and diffable one move or species at a time.
     compact = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    sections = [f'{compact(k)}:{compact(v)}' for k, v in data.items() if k not in ("moves", "profiles")]
+    sections = [f'{compact(k)}:{compact(v)}' for k, v in data.items()
+                if k not in ("moves", "catchEffects", "profiles")]
     sections.append('"moves":[\n' + ",\n".join(map(compact, data["moves"])) + "\n]")
+    sections.append('"catchEffects":{\n' +
+                    ",\n".join(f'{compact(k)}:{compact(v)}' for k, v in catch_effects.items()) + "\n}")
     sections.append('"profiles":{\n' + ",\n".join(f'{compact(k)}:{compact(v)}' for k, v in data["profiles"].items()) + "\n}")
     output.write_text("{\n" + ",\n".join(sections) + "\n}\n", encoding="utf-8")
     print(f"{output.name}: {len(data['moves'])} move rows; {sum(map(len, data['profiles'].values()))} form profiles")

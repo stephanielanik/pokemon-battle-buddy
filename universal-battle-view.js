@@ -223,5 +223,5 @@ const assistantBattleView = (() => {
     readData(version, za).then(data => render(data, true), () => render({}, false));
   }
 
-  return { update };
+  return { update, readData, chart };
 })();

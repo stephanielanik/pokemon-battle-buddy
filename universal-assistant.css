@@ -377,4 +377,8 @@ html[data-game="battle-assistant"] nav .tab {
   .universal-battle-advice > section:last-child {
     grid-column: 1 / -1;
   }
+
+  #universalCatchAdvice > section:last-child {
+    grid-column: auto;
+  }
 }
