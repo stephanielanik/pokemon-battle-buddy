@@ -107,29 +107,39 @@ const pikachu = { recordId: 'party-pikachu', id: 25, name: 'pikachu', types: ['e
 const eevee = { recordId: 'box-eevee', id: 133, name: 'eevee', types: ['normal'] };
 const inventory = [{ name: 'Charcoal', category: 'held', quantity: 3 }];
 
-test('a cached v1.24.5 bundle cannot serve the 2.0.0 Pages upgrade', () => {
-  const oldHtml = execFileSync('git', ['show', '0daa185:index.html'], {
-    cwd: path.join(__dirname, '..'), encoding: 'utf8'
-  });
+test('cached earlier bundles and editor assets cannot serve the 2.0.1 Pages upgrade', () => {
   const page = 'https://stephanielanik.github.io/pokemon-battle-buddy/';
-  const oldUrl = new URL(bundleName(oldHtml), page);
   const newUrl = new URL(bundleName(html), page);
-  assert.equal(oldUrl.pathname, '/pokemon-battle-buddy/app-1.24.5.js');
-  assert.equal(newUrl.pathname, '/pokemon-battle-buddy/app-2.0.0.js');
-  const cache = new Map([[oldUrl.href, read(bundleName(oldHtml))]]);
-  const load = url => {
-    if (!cache.has(url.href)) cache.set(url.href, read(url.pathname.split('/').pop()));
-    return cache.get(url.href);
-  };
-  const previous = start({ battleBuddyGame: 'sword' }, load(oldUrl), oldHtml);
-  assert.equal(previous.element('installedVersion').textContent, '1.24.5');
-  const candidate = start(previous.storageSnapshot(), load(newUrl));
-  assert.equal(candidate.element('installedVersion').textContent, '2.0.0');
-  assert.match(html, /name="battle-buddy-version" content="2\.0\.0"/);
-  assert.equal(load(newUrl), read('app.js'));
-  assert.equal(candidate.element('game').value, 'battle-assistant');
-  candidate.choose('battle-assistant');
-  assert.equal(start(candidate.storageSnapshot(), load(newUrl)).element('game').value, 'battle-assistant');
+  assert.equal(newUrl.pathname, '/pokemon-battle-buddy/app-2.0.1.js');
+  assert.match(html, /name="battle-buddy-version" content="2\.0\.1"/);
+  const editorAssets = ['universal-team-store.js', 'universal-teams.js',
+    'universal-team-suggestions.js', 'universal-teams.css'];
+  for (const asset of editorAssets) assert.ok(html.includes('"' + asset + '?v=2.0.1"'));
+
+  for (const [version, commit, game] of [
+    ['1.24.5', '0daa185', 'sword'],
+    ['2.0.0', '86392a78', 'battle-assistant']
+  ]) {
+    const oldHtml = execFileSync('git', ['show', commit + ':index.html'], {
+      cwd: path.join(__dirname, '..'), encoding: 'utf8'
+    });
+    const oldUrl = new URL(bundleName(oldHtml), page);
+    assert.equal(oldUrl.pathname, '/pokemon-battle-buddy/app-' + version + '.js');
+    for (const asset of editorAssets) assert.ok(!oldHtml.includes('"' + asset + '?v=2.0.1"'));
+    const cache = new Map([[oldUrl.href, read(bundleName(oldHtml))]]);
+    const load = url => {
+      if (!cache.has(url.href)) cache.set(url.href, read(url.pathname.split('/').pop()));
+      return cache.get(url.href);
+    };
+    const previous = start({ battleBuddyGame: game }, load(oldUrl), oldHtml);
+    assert.equal(previous.element('installedVersion').textContent, version);
+    const candidate = start(previous.storageSnapshot(), load(newUrl));
+    assert.equal(candidate.element('installedVersion').textContent, '2.0.1');
+    assert.equal(load(newUrl), read('app.js'));
+    assert.equal(candidate.element('game').value, 'battle-assistant');
+    candidate.choose('battle-assistant');
+    assert.equal(start(candidate.storageSnapshot(), load(newUrl)).element('game').value, 'battle-assistant');
+  }
 });
 
 test('Shield uses Galar forms and the standard type matchup', () => {
@@ -382,6 +392,58 @@ const violetTeams = {
   ]
 };
 
+test('all 25 natures use the original profile stat changes and explanations', () => {
+  const app = start();
+  const stats = ['attack', 'defense', 'special-attack', 'special-defense', 'speed'];
+  const labels = ['Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
+  // Rows are the raised stat and columns are the lowered stat, as in the Nature chart.
+  const chart = [
+    ['hardy', 'lonely', 'adamant', 'naughty', 'brave'],
+    ['bold', 'docile', 'impish', 'lax', 'relaxed'],
+    ['modest', 'mild', 'bashful', 'rash', 'quiet'],
+    ['calm', 'gentle', 'careful', 'quirky', 'sassy'],
+    ['timid', 'hasty', 'jolly', 'naive', 'serious']
+  ];
+  assert.deepEqual(JSON.parse(app.run('JSON.stringify(Object.keys(NATURES).sort())')), chart.flat().sort());
+  chart.forEach((row, raised) => row.forEach((nature, lowered) => {
+    const expected = stats.map((_, i) => raised === lowered ? 1 : i === raised ? 1.1 : i === lowered ? .9 : 1);
+    assert.deepEqual(JSON.parse(app.run(`JSON.stringify(${JSON.stringify(stats)}.map(stat => natureMultiplier('${nature}', stat)))`)),
+      expected, nature);
+    assert.equal(app.run(`natureSummary('${nature}')`), raised === lowered ? 'Neutral nature — no stat changes'
+      : '+10% ' + labels[raised] + ' · −10% ' + labels[lowered], nature);
+  }));
+});
+
+test('independent and duplicated team natures survive complete v6 export and restore', async () => {
+  const data = JSON.parse(JSON.stringify(violetTeams));
+  data.teams[0].members[0].nature = 'adamant';
+  data.teams[0].members[1].nature = 'hardy';
+  data.teams[1].members[0].nature = 'jolly';
+  const source = start({ [namedTeamKey]: data });
+  source.run(`assistantTeamStore.update(localStorage, data => {
+    data.teams.push(assistantTeamStore.duplicate(data.teams[0], 'Nature copy', newPokemonId));
+  })`);
+  const duplicate = source.stored(namedTeamKey).teams[2];
+  assert.notEqual(duplicate.teamId, data.teams[0].teamId);
+  assert.deepEqual(duplicate.members.map(member => member.nature), ['adamant', 'hardy']);
+  assert.notEqual(duplicate.members[0].memberId, data.teams[0].members[0].memberId);
+  source.run("assistantTeamStore.update(localStorage, data => { data.teams[2].members[0].nature = 'careful'; })");
+  const backup = source.exportBackup(6);
+  assert.equal(backup.universalTeams.teams[0].members[0].nature, 'adamant');
+  assert.equal(backup.universalTeams.teams[1].members[0].nature, 'jolly');
+  assert.equal(backup.universalTeams.teams[2].members[0].nature, 'careful');
+  const restored = start();
+  await restored.importBackup(backup);
+  assert.deepEqual(restored.stored(namedTeamKey), backup.universalTeams);
+
+  const malformed = JSON.parse(JSON.stringify(backup));
+  malformed.universalTeams.teams[0].members[0].nature = 'constructor';
+  const writes = restored.writes();
+  await restored.importBackup(malformed, /invalid universal team member nature/i);
+  assert.equal(restored.writes(), writes);
+  assert.deepEqual(restored.stored(namedTeamKey), backup.universalTeams);
+});
+
 test('complete v6 round-trips named teams, selected team, exact forms, roster order and builds', async () => {
   const games = ['shield', 'legends-za', 'battle-assistant', 'sword', 'lets-go-pikachu', 'lets-go-eevee'];
   const gameCollections = Object.fromEntries(games.map(key => [key, { team: [pikachu], box: [eevee] }]));
@@ -411,6 +473,7 @@ test('complete v6 round-trips named teams, selected team, exact forms, roster or
   const target = start();
   await target.importBackup(backup);
   assert.deepEqual(target.stored(namedTeamKey), violetTeams);
+  assert.equal(Object.hasOwn(target.stored(namedTeamKey).teams[0].members[0], 'nature'), false);
   assert.equal(target.activeGame(), 'battle-assistant');
   assert.deepEqual(target.stored('battleBuddyGameCollections'), gameCollections);
   assert.deepEqual(target.stored('battleBuddyGameItemBanks'), gameItemBanks);
@@ -425,7 +488,7 @@ test('complete v6 round-trips named teams, selected team, exact forms, roster or
 
 test('copying and duplicating builds preserves originals and creates independent moves', () => {
   const app = start({ [namedTeamKey]: violetTeams,
-    battleBuddyGameCollections: { shield: { team: [{ ...pikachu, level: 42, moves: ['Thunderbolt'] }], box: [] },
+    battleBuddyGameCollections: { shield: { team: [{ ...pikachu, level: 42, nature: 'timid', moves: ['Thunderbolt'] }], box: [] },
       'legends-za': { team: [], box: [{ ...eevee, moves: ['Quick Attack'] }] } }
   });
   app.run(`(() => {
@@ -437,6 +500,8 @@ test('copying and duplicating builds preserves originals and creates independent
     const zaCopy = assistantTeamStore.copyMember(gameCollections['legends-za'].box[0], 'legends-za', 'box',
       {speciesId:'eevee',formKey:'base'}, newPokemonId);
     shieldCopy.moves[0] = 'Swift';
+    if (shieldCopy.nature !== 'timid') throw Error('Original nature was not copied');
+    shieldCopy.nature = 'relaxed';
     zaCopy.level = 50;
     assistantTeamStore.update(localStorage, state => {
       state.teams[1].members[0].moves[0] = 'Take Down';
@@ -452,18 +517,21 @@ test('copying and duplicating builds preserves originals and creates independent
   assert.equal(data.teams[2].members[0].moves[0], 'Rest');
   assert.equal(app.run("gameCollections.shield.team[0].moves[0]"), 'Thunderbolt');
   assert.equal(app.run("gameCollections.shield.team[0].level"), 42);
+  assert.equal(app.run("gameCollections.shield.team[0].nature"), 'timid');
   assert.equal(app.run("gameCollections['legends-za'].box[0].moves[0]"), 'Quick Attack');
   assert.equal(app.run("gameCollections['legends-za'].box[0].level"), undefined);
 });
 
 test('legacy backups preserve named teams and legacy v5 exports omit them', async () => {
-  const target = start({ [namedTeamKey]: violetTeams });
+  const teams = JSON.parse(JSON.stringify(violetTeams));
+  teams.teams[0].members[0].nature = 'adamant';
+  const target = start({ [namedTeamKey]: teams });
   const legacy = start().exportBackup(5);
   assert.equal(legacy.schemaVersion, 5);
   assert.equal(Object.hasOwn(legacy, 'universalTeams'), false);
   for (const schemaVersion of [1,2,3,4,5]) {
     await target.importBackup({ ...legacy, schemaVersion });
-    assert.deepEqual(target.stored(namedTeamKey), violetTeams);
+    assert.deepEqual(target.stored(namedTeamKey), teams);
   }
 });
 

@@ -34,6 +34,10 @@ const assistantTeamStore = (() => {
             !member.moves.every(move => text(move, 60))) {
           throw Error('Invalid universal team member or move slots.');
         }
+        if (member.nature !== undefined && member.nature !== '' &&
+            (typeof member.nature !== 'string' || !Object.hasOwn(NATURES, member.nature))) {
+          throw Error('Invalid universal team member nature.');
+        }
         members.add(member.memberId);
         const resolved = id(member.speciesId) && id(member.formKey);
         const unresolved = member.speciesId === null && member.formKey === null && member.copiedFrom;
@@ -87,6 +91,7 @@ const assistantTeamStore = (() => {
       nickname: record.nickname || '',
       level: record.level ?? null,
       ability: record.ability || '',
+      ...(typeof record.nature === 'string' && Object.hasOwn(NATURES, record.nature) ? { nature: record.nature } : {}),
       heldItem: record.heldItem || '',
       moves: [...(record.moves || [])],
       copiedFrom: { game, collection, pokemonId: record.id, name: record.name }

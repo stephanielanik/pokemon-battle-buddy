@@ -11,7 +11,11 @@
   const formSelect = $('utForm');
   const speciesSearch = $('utSpeciesSearch');
   const artworkCredit = $('utArtworkCredit');
+  const abilityInput = $('utAbility');
+  const natureInput = $('utNature');
+  const natureHint = $('utNatureHint');
   const moveInputs = [...memberForm.querySelectorAll('.ut-move')];
+  const suggestions = assistantTeamSuggestions.connect(abilityInput, moveInputs, $('utSuggestionStatus'));
   let catalogPromise = null;
   let catalog = null;
   let nameAction = null;
@@ -28,6 +32,16 @@
     return element;
   }
 
+  natureInput.replaceChildren(option('', 'Not recorded'), ...Object.keys(NATURES).sort().map(nature => {
+    const [up, down] = NATURES[nature];
+    const effect = up ? '+' + STAT_LABELS[up] + ', −' + STAT_LABELS[down] : 'Neutral';
+    return option(nature, title(nature) + ' (' + effect + ')');
+  }));
+
+  function updateNatureHint() {
+    natureHint.textContent = natureInput.value ? natureSummary(natureInput.value) : '';
+  }
+
   function button(label, action, disabled = false, description) {
     const element = document.createElement('button');
     element.type = 'button';
@@ -40,6 +54,7 @@
 
   function closeEditors() {
     nameForm.hidden = memberForm.hidden = copyForm.hidden = true;
+    suggestions.update();
     nameAction = editing = copyOperation = editorArtworkKey = null;
     $('utEditorThumbnail').replaceChildren();
   }
@@ -279,7 +294,12 @@
     formSelect.replaceChildren(...(entries.length ? entries : [option('', 'Choose a species first')]));
     formSelect.value = selected || forms[0]?.key || '';
     formSelect.disabled = !forms.length;
+    updateEditorForm();
+  }
+
+  function updateEditorForm() {
     updateEditorIdentity();
+    suggestions.update(catalog?.version, speciesSelect.value, formSelect.value);
   }
 
   function updateEditorIdentity() {
@@ -311,7 +331,9 @@
     speciesSearch.value = '';
     $('utNickname').value = member?.nickname || '';
     $('utLevel').value = member?.level ?? '';
-    $('utAbility').value = member?.ability || '';
+    abilityInput.value = member?.ability || '';
+    natureInput.value = member?.nature || '';
+    updateNatureHint();
     $('utHeldItem').value = member?.heldItem || '';
     moveInputs.forEach((input, index) => { input.value = member?.moves[index] || ''; });
     updateSpeciesOptions(member?.speciesId);
@@ -385,8 +407,9 @@
   });
   speciesSearch.addEventListener('input', () => updateSpeciesOptions(speciesSelect.value));
   speciesSelect.addEventListener('change', () => updateForms(null));
-  formSelect.addEventListener('change', updateEditorIdentity);
+  formSelect.addEventListener('change', updateEditorForm);
   $('utNickname').addEventListener('input', updateEditorIdentity);
+  natureInput.addEventListener('change', updateNatureHint);
   memberForm.addEventListener('submit', event => {
     event.preventDefault();
     if (!editing) return;
@@ -398,7 +421,8 @@
       formKey: formSelect.value || null,
       nickname: $('utNickname').value.trim(),
       level: $('utLevel').value ? Number($('utLevel').value) : null,
-      ability: $('utAbility').value.trim(),
+      ability: abilityInput.value.trim(),
+      nature: natureInput.value,
       heldItem: $('utHeldItem').value.trim(),
       moves: moveInputs.map(input => input.value.trim())
     };
