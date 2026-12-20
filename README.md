@@ -1,31 +1,39 @@
-# Pokémon Battle Buddy v1.20.3
+# Pokémon Battle Buddy 2.0.0
 
-Mobile-friendly, ad-free Pokémon type matchup lookup and six-Pokémon team tracker.
+Battle Buddy is a static, mobile-friendly Pokémon lookup and team companion. It has three game modes and stores player data in the current browser. It does not require an account or API key.
 
 ## Run locally
 
-Open `index.html` in a browser. Internet access is required for Pokémon search and artwork (PokéAPI); the type matchup table itself is bundled locally. For best results, use VS Code Live Server or run `python3 -m http.server 8000` from this folder, then open http://localhost:8000.
+From the repository root, run `python3 -m http.server 8000` and open http://localhost:8000. Use an HTTP server because the app fetches its catalog as JSON. The Assistant's indexed search uses the bundled catalog. Legacy PokéAPI lookup and optional local artwork need internet access. Teams and settings do not automatically sync between browsers or devices.
 
-## Publish on GitHub Pages
+## Application structure and GitHub Pages
 
-Create a public GitHub repository, upload the three files at the repository root, then go to Settings → Pages → Deploy from a branch → main / (root). After deployment, open the Pages URL on iPhone Safari and use Share → Add to Home Screen.
+- `index.html` defines the entry page, release marker, and relative asset URLs. `app.js` is the editable application source. The page loads the matching release bundle, `app-2.0.0.js`. The prior `app-1.24.5.js` bundle remains available at its existing URL.
+- `universal-*.js` and `universal-*.css` provide Assistant lookup, team editing, artwork handling, Battle and Catch recommendations, and their interface. The legacy styles, images, Z-A battle catalog, Berry Inventory, and Donut Lab assets are also served from the root.
+- `catalog/` contains the versioned Assistant index, form mappings, artwork IDs, coverage report, and recommendation data. See [catalog rebuild instructions](catalog/README.md) for pinned inputs. `tools/` contains the generators, and `tests/` contains the Node regression suite.
 
-## Current features
+Battle Buddy publishes from **main / (root)** on GitHub Pages. Publish the complete repository root and keep the directory structure and `.nojekyll` file. No npm build or custom deployment workflow is required. Relative asset URLs work at `/pokemon-battle-buddy/`. For each release, keep the HTML version marker, installed-version constant, and versioned bundle URL in sync so browsers fetch the new code. The app checks the marker on `main` for updates.
 
-- Search Pokémon by name or national Pokédex number, with autocomplete.
-- Regional forms (Galarian/Alolan) where provided by PokéAPI.
-- Type matchups including dual-type multipliers, resistances, and immunities.
-- Save and remove up to six team members with localStorage.
-- Gradient cards using type colors.
+## Game modes and coverage
 
-## Planned
+- **Pokémon Battle Assistant** searches the catalog by species name, Pokédex number, or form alias. Lookup navigates regions and forms within a species. Battle and Catch use recorded team moves where a team is selected and offer separate general guidance without one. Named teams support independent Pokémon builds. Lookup rulesets give recommendations context without changing the selected game mode.
+- **Shield** retains the Galar-oriented lookup, its own Party and Box, the Raid/Gym planner, and the TM/TR and Item Banks. **Legends: Z-A** retains its separate collection, real-time Battle Advisor, Berry Inventory, and Donut Lab. The universal Assistant does not replace either game's advisor.
+- Every indexed form is selectable. The alternate-form audit and learnset sources have gaps. Forms outside the catalog and some form-specific ability slots, historical moves, and learnsets are incomplete. Evidence that a move exists in a game does not establish that a specific build can learn or use it. Missing data stays unknown.
+- The Assistant does not simulate Tera forms, Stellar or Tera Raid mechanics, advanced damage rolls, or exact catch probabilities. Catch risk is unknown when there is no verified damage bound. Z-A lookup uses a curated set of real-time move effects.
+- Published Assistant artwork uses a placeholder and a link to the official Pokédex. Optional exact-form artwork can be loaded on demand for local testing. Published artwork rights remain unresolved.
 
-Moves, abilities, Pokérus status, held items, Move Advisor, Team Analyzer, game-specific availability and location guides, offline Pokémon database.
+## Backup and restore
 
-## Notes
+| Export | Coverage |
+| --- | --- |
+| **Complete v6** | Game collections, Parties and Boxes, Item Banks, TM/TR inventories, game and theme settings, and named universal teams with their independent Pokémon builds and movesets. |
+| **Legacy v5** | Existing game collections and inventories in the older format. It excludes named universal teams and newer data unsupported by v5, including their independent Pokémon builds and movesets. An older app opens Shield when the backup was exported from Assistant mode. |
 
-Saved teams are local to the browser/device. They do not automatically sync between Mac and iPhone. The app does not currently filter Pokémon or moves by game, and Pokémon lookup requires internet. No account or API key required.
+**Z-A Berry Inventory and Donut Lab history are intentionally excluded from both exports.** They remain in their existing device-local storage and do not transfer to another device through a Battle Buddy backup. Encounter details are session information and are excluded.
 
+Import accepts v1–v6. Older backups preserve existing universal teams. Complete v6 imports validate the payload before writing and replace the saved universal teams after confirmation. Both use the app's transactional recovery path. Export backups manually before moving between browsers or devices.
+
+## Version history
 
 ## Version 0.2
 - Game selector remembers Sword, Shield, Let's Go Pikachu/Eevee, or Legends: Z-A.
